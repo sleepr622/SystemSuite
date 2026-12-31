@@ -133,5 +133,5 @@ The mapped copies matched by hash (xamlfix 401 files; Refresh harness 192). In S
 * Private memory was 105 MiB after 20 seconds, above the 75 MB goal. Turning off concurrent GC and PGO and conserving memory gave 101 MiB, so those settings were not adopted.
 * Not tested: pressing the buttons on a real app. The build is unsigned.
 * One-hour run on the dashboard, 12:06 to 13:06, 120 samples: private memory rose from 120 to about 126 MiB in the first 20 minutes, then stayed level. Handles and threads were steady, and average CPU was 0.07%.
-* Real sleep and wake with 0.1.12 open: asleep about 32 seconds from 13:58:10 to 13:58:42. When checked two minutes later the app was still running and every reading was live. The first seconds after waking were not captured, so a brief spike is not ruled out.
+* Real sleep and wake with 0.1.12 open: asleep about 32 seconds from 13:58:10 to 13:58:42. When checked two minutes later the app was still running and every reading was live. The user watched the wake and reported no spike.
 * HWiNFO running: CPU (Tctl/Tdie) and die average appeared, at about 51 to 61 °C, and kept updating.
