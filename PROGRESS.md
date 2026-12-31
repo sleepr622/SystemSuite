@@ -1,0 +1,74 @@
+﻿# Session 1 - Performance Studio v0.1
+
+Date: 2026-12-21 UTC (2026-12-20 local). Build: Release, framework-dependent, release-20261220-232627. Previous local publish preserved.
+Platform: physical Windows PC; Windows 11 Pro build 26300 x64, app x64; .NET SDK 10.0.405 and Git 2.56.1. Launch shell had medium integrity, administrators group deny-only. Runtime: .NET 10 Windows Desktop Runtime x64.
+Workload: interactive desktop with other apps open, no load generator. Idle observation was a short visible-app sample, not an isolated benchmark or baseline.
+
+## Readings and tests
+
+* Minimal WPF window built first. Release build and fresh local publish passed.
+* Comparison at about 23:26:39 local: dashboard CPU 4.8% vs Windows counter 3.0% (different intervals); RAM used 15.36/31.93 GiB vs Windows 15.37/31.93 GiB; system drive free 468.86/930.44 GiB vs Windows 468.86/930.44 GiB. CPU is time-varying.
+* Published copy showed collecting then ready states. Simulated missing memory provider showed Unavailable with a reason while other cards continued. Test environment variable removed from shell.
+* Minimized: sample time held over six seconds, then advanced on the 15-second cadence; restore advanced the sample. Close left no PerformanceStudio process.
+* Manual keyboard navigation: CPU, RAM, drive, processes, adapter, Refresh in order with visible focus. Unique automation names specified in XAML; screen-reader behavior not assessed.
+* Short visible idle observation: 0.557% total machine CPU over 10.0 seconds, normalized across 16 logical CPUs; working set 131.9 MiB at end. One observation, not a claim of gains.
+* Additional published-copy UI Automation tests simulated CPU, disk, process and adapter provider failures separately: each target was Unavailable, other cards remained Ready, and each copy exited.
+
+## Failed, skipped, limitations
+
+No failed core tests observed. Stale-state triggering, a separate standard account, and screen-reader testing were not exercised; non-elevated medium-integrity launch was exercised. GPU was not implemented. Adapter throughput was seen at 0.0 KiB/s on the selected local interface; nonzero throughput and independent counter agreement were not checked. The selected interface may be virtual. Multi-processor-group behavior was not tested.
+Blocker: no core blocker observed on this PC; skipped validation remains pending. Exact paths and logs stay local.
+Next step: in a future session, verify stale handling with controlled provider delays.
+Git identity was supplied for a one-time local commit; no persistent Git configuration was changed.
+
+## Session 1.5 · Refresh candidate 0.1.1
+
+Separated card scheduling, added per-card successful timestamps, delayed RAM simulation and headless regression tests. Release build and headless checks passed. Physical Windows validation pending. See SESSION\_1\_VALIDATION.md before promoting the build. No system changes or new package dependencies.
+
+## 0.1.2 candidate
+
+Added gateway-aware adapter selection, a process-only adapter override, and optional measurement script. See SESSION\_1\_VALIDATION.md and TEST-FIRST.txt. Windows validation pending.
+
+## v0.1.3 | Dashboard refinement
+
+Compact WPF dashboard, utilization meters and recent sample charts, per-session theme and network controls, footer overhead and bounded top-five process ranking. Lightweight and portable builds published, scheduler and metric logic tested. Check SESSION\_1\_VALIDATION.md for the physical baseline and pending Windows checks. No new milestone started.
+
+## v0.1.4 candidate
+
+Added independent temperature sampling at two seconds visible and 15 seconds minimized. Synthetic package, age, unit, corrupt length and sentinel checks passed alongside scheduler tests. No physical verification yet. Validate Windows driver layout, missing-provider behavior, overhead, sleep/resume and hybrid graphics. Treat software-only tests as insufficient for vendor compatibility claims.
+
+## v0.1.5 candidate
+
+Corrected the missing GPU notice on CPU-only feeds. Added rolling sampled peaks, separate Windows adapter and shared sensor keys, and an age label for shared readings older than two seconds. Passed synthetic checks for independent peaks, expiration, disconnect and missing sensors. Real hardware and overhead remain unverified.
+
+## v0.1.6 work in progress
+
+GPU engine parsing, bounded aggregation, a PDH wildcard reader and an experimental LUID-labelled card are drafted. App and harness compile; earlier simulated checks passed. A newer harness run was blocked by Windows Application Control (Refresh.dll, 0x800711C7). PDH acquisition, GUI and physical comparisons remain unvalidated. LUIDs are not hardware names and idle adapters may not appear. No policy changes or bypass.
+
+## Release integrity roadmap
+
+Select a trusted signing process, protect keys, and timestamp releases. Publish SHA-256 hashes and provenance; verify signatures and hashes. Validate signed releases in an authorized Windows environment without weakening application-control policy.
+
+## Phase 2A preparation - 2026-12-25
+
+* Windows Features completed the Sandbox change; reboot is required and has not yet occurred. Sandbox launch and guest tests are unverified.
+* Release build of the copied Sandbox-Work project succeeded with --no-restore. This is v0.1.6 work in progress; the project file still declares version 0.1.5.
+* SystemSuite-Lab.wsb requests 8192 MB, disabled networking and clipboard, and a read-only dedicated test folder. XML parsed; effective configuration is untested.
+* Four framework-dependent application files were staged; SHA256-Sandbox-FrameworkDependent.txt in Sandbox-Work records their hashes. The executable is NotSigned. A self-contained package is not yet prepared.
+* Earlier simulated tests passed; the later updated harness and host GUI were blocked by Application Control. No policy was changed or bypassed. GUI, native GPU, sensor accuracy, resource usage, and physical hardware remain untested.
+* Next: finish Sandbox installation after an approved reboot, verify its policy and configuration, then test only where permitted. An approved signing path remains unresolved.
+
+## Stabilization work in progress - 2026-12-25
+
+* Separate work copy created from Sandbox-Work; 16 .cs/.xaml/.csproj files under PerformanceStudio and tests matched the original source by hash, excluding bin/obj and other file types.
+* Project version is 0.1.6-dev; UI subtitle reads assembly informational version. GPU PDH priming is distinguished from unavailable failures. Three simulated GPU aggregation regressions were added.
+* Release application and Refresh test project compiled successfully. New tests have NOT run; host Application Control blocked newly built app and harness previously. No policy was changed or bypassed.
+* Local-cache win-x64 restore and self-contained publish succeeded to staging-0.1.6-dev-unvalidated. The adjacent SHA-256 manifest covers 401 staged files. This is a WIP artifact, not a validated release candidate.
+* Outstanding: validate hardware identity/model mapping, investigate duplicate AMD temperatures without merging distinct sensors, test GPU state transitions and hardware behavior, implement manually initiated read-only diagnostics, and complete validation before release.
+* A temperature-summary regression was added for exact-key deduplication and preservation of equal-valued distinct device/sensor keys; Refresh rebuilt successfully, but it has not run.
+* The unvalidated 0.1.6-dev publish was copied to SystemSuite-Sandbox-Test\\0.1.6-dev-unvalidated without overwriting the earlier build. All 401 copied files matched the adjacent source manifest.
+
+Sandbox follow-up (2026-12-28): The xamlfix WIP opened in Sandbox and refreshed for about 60 seconds. The user minimized, restored and closed its window without a visible error.
+
+The mapped copies matched by hash (xamlfix 401 files; Refresh harness 192). In Sandbox, earlier synthetic checks passed, but the harness stopped at "60 visible ticks + initial load" (Program.cs:161); later checks did not run. Guest smoke is not physical-hardware or release validation.
+

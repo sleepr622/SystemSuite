@@ -1,0 +1,135 @@
+<Window x:Class="PerformanceStudio.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="clr-namespace:PerformanceStudio"
+ Title="Performance Studio" Width="980" Height="790" MinWidth="780" MinHeight="510"
+ FontFamily="Segoe UI" FontSize="14" Background="{DynamicResource CanvasColor}" Foreground="{DynamicResource Ink}"
+ WindowStartupLocation="CenterScreen" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ <Window.Resources>
+  <SolidColorBrush x:Key="CanvasColor" Color="#F2F5FA"/>
+  <SolidColorBrush x:Key="Paper" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="Ink" Color="#14243D"/>
+  <SolidColorBrush x:Key="Sub" Color="#50647E"/>
+  <SolidColorBrush x:Key="Line" Color="#DAE3EE"/>
+  <SolidColorBrush x:Key="CPU" Color="#2563EB"/>
+  <SolidColorBrush x:Key="RAM" Color="#008578"/>
+  <SolidColorBrush x:Key="SSD" Color="#8453CF"/>
+  <Style TargetType="TextBlock">
+   <Setter Property="VerticalAlignment" Value="Center"/>
+   <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  </Style>
+  <Style x:Key="Note" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+   <Setter Property="Foreground" Value="{DynamicResource Sub}"/><Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style x:Key="Label" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="15"/>
+  </Style>
+  <Style x:Key="Panel" TargetType="Border">
+   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Background" Value="{DynamicResource Paper}"/><Setter Property="CornerRadius" Value="13"/>
+   <Setter Property="Padding" Value="17,15"/><Setter Property="Margin" Value="6"/>
+   <Setter Property="Focusable" Value="True"/><Setter Property="KeyboardNavigation.IsTabStop" Value="True"/>
+   <Style.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource CPU}"/></Trigger></Style.Triggers>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="Padding" Value="13,7"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource Paper}"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="Chrome" CornerRadius="7" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderThickness="1" BorderBrush="{DynamicResource Line}">
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource CPU}"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource CPU}"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Chrome" Property="Opacity" Value="0.7"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
+ <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+ <Grid Margin="16,16,16,12">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="273"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel Margin="7,0,7,11">
+   <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+    <Button x:Name="Theme" Click="ChangeTheme" Content="Dark mode" Margin="0,0,9,0"/>
+    <Button Click="Refresh_Click" Background="#2458D1" Foreground="#FFFFFF" Content="Refresh" AutomationProperties.Name="Refresh readings"/>
+   </StackPanel>
+   <Border Width="42" Height="42" CornerRadius="12" Background="#2458D1" Margin="0,0,12,0">
+    <Path Stroke="White" StrokeThickness="2.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 1,13 L 7,13 11,3 16,22 20,10 24,10" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+   </Border>
+   <StackPanel><TextBlock Text="Performance Studio" FontWeight="SemiBold" FontSize="23"/>
+    <TextBlock x:Name="Subtitle" Style="{StaticResource Note}" Text="Local monitoring   /   Read-only   /   Version unavailable"/></StackPanel>
+  </DockPanel>
+  <UniformGrid Grid.Row="1" Rows="1" Columns="3">
+   <Border x:Name="CpuCard" Style="{StaticResource Panel}" AutomationProperties.Name="Processor">
+    <StackPanel>
+     <DockPanel><Ellipse Width="9" Height="9" Fill="{DynamicResource CPU}" Margin="0,0,8,0"/><TextBlock Text="Processor" Style="{StaticResource Label}"/></DockPanel>
+     <TextBlock x:Name="CpuValue" Text="—" FontWeight="SemiBold" FontSize="33" Margin="0,5,0,0"/>
+     <TextBlock x:Name="CpuDetail" Text="Collecting…" FontSize="13" Foreground="{DynamicResource Sub}"/>
+     <local:Meter x:Name="CpuMeter" Accent="{DynamicResource CPU}" Track="{DynamicResource Line}" Height="56" Margin="0,9,0,8" HistoryEnabled="True"/>
+     <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" x:Name="CpuBox"/><TextBlock Style="{StaticResource Note}" Text="30 samples   ·   1 s"/></DockPanel>
+    </StackPanel>
+   </Border>
+   <Border x:Name="MemoryCard" Style="{StaticResource Panel}" AutomationProperties.Name="Memory">
+    <StackPanel>
+     <DockPanel><Ellipse Width="9" Height="9" Fill="{DynamicResource RAM}" Margin="0,0,8,0"/><TextBlock Text="Memory" Style="{StaticResource Label}"/></DockPanel>
+     <TextBlock x:Name="MemoryValue" Text="—" FontWeight="SemiBold" FontSize="33" Margin="0,5,0,0"/>
+     <TextBlock x:Name="MemoryDetail" Text="Collecting…" FontSize="13" Foreground="{DynamicResource Sub}"/>
+     <local:Meter x:Name="MemoryMeter" Accent="{DynamicResource RAM}" Track="{DynamicResource Line}" Height="56" Margin="0,9,0,8" HistoryEnabled="True"/>
+     <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" x:Name="MemoryBox"/><TextBlock Style="{StaticResource Note}" Text="30 samples   ·   2 s"/></DockPanel>
+    </StackPanel>
+   </Border>
+   <Border x:Name="DiskCard" Style="{StaticResource Panel}" AutomationProperties.Name="System drive">
+    <StackPanel>
+     <DockPanel><Ellipse Width="9" Height="9" Fill="{DynamicResource SSD}" Margin="0,0,8,0"/><TextBlock Text="System drive" Style="{StaticResource Label}"/></DockPanel>
+     <TextBlock x:Name="DiskValue" Text="—" FontWeight="SemiBold" FontSize="33" Margin="0,5,0,0"/>
+     <TextBlock x:Name="DiskDetail" Text="Collecting…" FontSize="13" Foreground="{DynamicResource Sub}"/>
+     <local:Meter x:Name="DiskMeter" Accent="{DynamicResource SSD}" Track="{DynamicResource Line}" Height="56" Margin="0,9,0,8" HistoryEnabled="False"/>
+     <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource Note}" x:Name="DiskBox"/><TextBlock Style="{StaticResource Note}" Text="Disk usage   ·   30 s"/></DockPanel>
+    </StackPanel>
+   </Border>
+  </UniformGrid>
+  <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="1.35*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+   <Border x:Name="ProcessCard" Style="{StaticResource Panel}" AutomationProperties.Name="Top processes by working set">
+    <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <DockPanel><TextBlock DockPanel.Dock="Right" x:Name="ProcessBox" Style="{StaticResource Note}"/>
+     <TextBlock Style="{StaticResource Label}" Text="Top processes"/></DockPanel>
+    <Grid Grid.Row="1" Margin="0,12,0,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="62"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
+     <TextBlock Text="Name" Style="{StaticResource Note}"/><TextBlock Grid.Column="1" Text="PID" TextAlignment="Right" Style="{StaticResource Note}"/>
+     <TextBlock Grid.Column="2" Text="Working set" TextAlignment="Right" Style="{StaticResource Note}"/></Grid>
+    <UniformGrid Grid.Row="2" Rows="5" Columns="1" x:Name="Rows" MinHeight="148"/>
+    <TextBlock Grid.Row="3" Style="{StaticResource Note}" x:Name="ProcessHint" Margin="0,7,0,0" Text="Collecting…"/>
+    </Grid>
+   </Border>
+   <Border Grid.Column="1" Style="{StaticResource Panel}" x:Name="AdapterCard" AutomationProperties.Name="Local network throughput">
+    <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <DockPanel><TextBlock DockPanel.Dock="Right" x:Name="AdapterBox" Style="{StaticResource Note}"/><TextBlock Style="{StaticResource Label}" Text="Network"/></DockPanel>
+     <DockPanel Grid.Row="1" Margin="0,13,0,6">
+      <Button DockPanel.Dock="Right" x:Name="Units" Padding="10,5" Margin="8,0,0,0" Content="Bytes/s" Click="ChangeUnits" AutomationProperties.Name="Network units" ToolTip="Switch between automatic byte units and Mbps"/>
+      <ComboBox x:Name="Interfaces" VerticalContentAlignment="Center" Padding="8,4" FontSize="13" SelectionChanged="PickAdapter" AutomationProperties.Name="Network adapter"/>
+     </DockPanel>
+     <StackPanel Grid.Row="2" VerticalAlignment="Center">
+      <DockPanel Margin="0,6"><TextBlock Foreground="{DynamicResource RAM}" Text="↓   Receive" FontWeight="SemiBold"/><TextBlock x:Name="Down" Text="—" TextAlignment="Right" FontSize="20" FontWeight="SemiBold"/></DockPanel>
+      <Border Background="{DynamicResource Line}" Height="1" Margin="0,4"/>
+      <DockPanel Margin="0,6"><TextBlock Foreground="{DynamicResource CPU}" Text="↑   Send" FontWeight="SemiBold"/><TextBlock x:Name="Up" Text="—" TextAlignment="Right" FontSize="20" FontWeight="SemiBold"/></DockPanel>
+     </StackPanel>
+     <TextBlock Grid.Row="3" Style="{StaticResource Note}" x:Name="AdapterHint" Margin="0,7,0,0" Text="Checking adapters…"/>
+    </Grid>
+   </Border>
+  </Grid>
+  <Border Grid.Row="3" Style="{StaticResource Panel}" x:Name="TempCard">
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="180"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <StackPanel VerticalAlignment="Center"><TextBlock Style="{StaticResource Label}" Text="Temperatures"/><TextBlock x:Name="TempBox" Style="{StaticResource Note}" Text="Collecting…"/></StackPanel>
+    <TextBlock Grid.Column="1" x:Name="TempDetail" TextWrapping="Wrap" FontWeight="SemiBold" Text="Checking sensors…" ToolTip="Peak is the highest sampled value in the last 60 seconds. Windows adapter numbers follow enumeration order. HWiNFO groups are independent. Updates every 2 seconds while visible."/>
+   </Grid>
+  </Border>
+  <Border Grid.Row="4" Style="{StaticResource Panel}" x:Name="GpuCard" AutomationProperties.Name="GPU engines">
+  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="180"/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel><TextBlock Style="{StaticResource Label}" Text="GPU engines (experimental)"/><TextBlock x:Name="GpuBox" Style="{StaticResource Note}" Text="Collecting"/></StackPanel><TextBlock Grid.Column="1" x:Name="GpuDetail" TextWrapping="Wrap" Text="Collecting GPU counters" ToolTip="Busiest observed engine per adapter, summed across processes; adapter LUIDs. Hardware validation pending."/></Grid>
+  </Border>
+  <DockPanel Grid.Row="5" Margin="9,9,9,3">
+   <TextBlock DockPanel.Dock="Right" Text="Local sample times   ·   Slower when minimized" Style="{StaticResource Note}"/>
+   <TextBlock x:Name="OwnBox" Style="{StaticResource Note}" Text="Measuring Studio…" ToolTip="This process only. Includes shared working set pages. CPU averaged since the last reading."/>
+  </DockPanel>
+ </Grid>
+ </ScrollViewer>
+</Window>
