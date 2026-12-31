@@ -8,6 +8,7 @@ internal enum StartupPlace { UserRun, UserFolder }
 internal enum ChangeStatus { Pending, Applied, UndoPending, Undone, NotApplied, Conflict }
 internal sealed record ChangeRecord(Guid Id, DateTime TimeUtc, StartupPlace Place, string Name, byte[]? Before, byte[] After, ChangeStatus Status);
 internal sealed record ChangePreview(StartupPlace Place, string Name, byte[]? Before, string Summary);
+internal sealed record ChangeHistory(IReadOnlyList<ChangeRecord> Records, string? Error);
 internal sealed record ChangeResult(bool Ok, string Message, ChangeRecord? Record = null);
 internal sealed class ChangeRefusedException(string message) : Exception(message);
 

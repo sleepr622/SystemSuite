@@ -32,7 +32,7 @@ static class SignInTest
         else if (step == "cleanup")
         {
             var changes = Changes();
-            foreach (var record in changes.Recover().Where(r => r.Status == ChangeStatus.Applied)) Console.WriteLine($"undo: {changes.Undo(record.Id).Message}");
+            foreach (var record in changes.Recover().Records.Where(r => r.Status == ChangeStatus.Applied)) Console.WriteLine($"undo: {changes.Undo(record.Id).Message}");
             using var approved = Registry.CurrentUser.OpenSubKey(ApprovedKey, true);
             foreach (var name in new[] { On, Off }) { run.DeleteValue(name, false); approved?.DeleteValue(name, false); }
             if (Directory.Exists(Folder)) Directory.Delete(Folder, true);

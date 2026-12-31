@@ -8,10 +8,19 @@ internal sealed record ReportRow(string Name, string Detail, string Value)
     public override string ToString() => $"{Name}, {Detail}, {Value}";
 }
 
-// Report-only page. It scans when opened or refreshed, never on a timer, and has no action that changes Windows.
+internal sealed record StartupRow(string Name, string Detail, string Value, string Action, object? Target)
+{
+    public Visibility ActionVisibility => Target == null ? Visibility.Collapsed : Visibility.Visible;
+    public string ActionName => $"{Action} {Name}";
+    public override string ToString() => $"{Name}, {Detail}, {Value}";
+}
+
+// Scans when opened or refreshed, never on a timer. The only change it can make is turning off one of the
+// current user's startup entries after a confirmation, and undoing that.
 public partial class MainWindow
 {
-    private bool _optimize, _scanning;
+    private bool _optimize, _scanning, _scanAgain, _changing;
+    private readonly StartupChanges _changes = new(new RegistryStartupStore(), new ChangeLog(ChangeLog.DefaultPath));
 
     private void TogglePage(object sender, RoutedEventArgs e)
     {
@@ -26,13 +35,14 @@ public partial class MainWindow
 
     private async void ScanIfOpen()
     {
-        if (!_optimize || _scanning) return;
+        if (!_optimize) return;
+        if (_scanning) { _scanAgain = true; return; }
         _scanning = true;
         Put(ScanBox, "Scanning…");
         try
         {
             var memory = Task.Run(() => Try(() => (OptimizeReader.Totals(), OptimizeReader.Apps(8))));
-            var startup = Task.Run(() => Try(OptimizeReader.Startup));
+            var startup = Task.Run(() => Try(ReadStartup));
             var optional = Task.Run(() => Try(OptimizeReader.OptionalApps));
             await Task.WhenAll(memory, startup, optional);
             if (_stop.IsCancellationRequested) return;
@@ -42,6 +52,44 @@ public partial class MainWindow
             Put(ScanBox, $"Scanned {DateTime.Now:HH:mm:ss}   ·   Refresh to scan again");
         }
         finally { _scanning = false; }
+        if (_scanAgain) { _scanAgain = false; ScanIfOpen(); }
+    }
+
+    private (StartupEntry[] Entries, ChangeRecord[] Undoable, string? Error) ReadStartup()
+    {
+        var history = _changes.Recover();
+        return (OptimizeReader.Startup(), history.Records.Where(_changes.CanUndo).Reverse().ToArray(), history.Error);
+    }
+
+    private async void StartupAction(object sender, RoutedEventArgs e)
+    {
+        if (_changing || (sender as FrameworkElement)?.DataContext is not StartupRow { Target: { } target }) return;
+        _changing = true;
+        try
+        {
+            ChangeResult result;
+            if (target is ChangeRecord record) result = await Task.Run(() => _changes.Undo(record.Id));
+            else if (target is StartupEntry { Place: { } place, Key: { } key })
+            {
+                var preview = await Task.Run(() => _changes.Preview(place, key));
+                if (MessageBox.Show(this, preview.Summary, $"Turn off {OptimizeLogic.FriendlyName(key)} at sign-in?", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                {
+                    Put(StartupMessage, "Nothing was changed.");
+                    return;
+                }
+                result = await Task.Run(() => _changes.Apply(preview));
+            }
+            else return;
+            Put(StartupMessage, result.Record is { } done && result.Ok ? $"{OptimizeLogic.FriendlyName(done.Name)}: {result.Message}" : result.Message);
+        }
+        catch (ChangeRefusedException refused) { Put(StartupMessage, refused.Message); }
+        catch (Exception error) { Put(StartupMessage, $"Couldn't finish: {error.GetType().Name}. Refresh to see the current state."); }
+        finally
+        {
+            _changing = false;
+            StartupMessage.Visibility = Visibility.Visible;
+            ScanIfOpen();
+        }
     }
 
     private static (T? Value, string? Error) Try<T>(Func<T> read)
@@ -60,12 +108,17 @@ public partial class MainWindow
         AutomationProperties.SetName(MemoryPanel, $"Memory by app, {MemorySummary.Text}, {MemoryAdviceBox.Text}");
     }
 
-    private void ShowStartup((StartupEntry[]? Value, string? Error) result)
+    private void ShowStartup(((StartupEntry[] Entries, ChangeRecord[] Undoable, string? Error) Value, string? Error) result)
     {
-        var entries = result.Value ?? [];
+        var entries = result.Value.Entries ?? [];
+        var undoable = result.Value.Undoable ?? [];
+        bool locked = result.Value.Error != null;
         int on = entries.Count(e => e.State == StartupState.On), off = entries.Count(e => e.State == StartupState.Off), unknown = entries.Length - on - off;
         Put(StartupSummary, result.Error ?? $"{on} on   ·   {off} already off" + (unknown > 0 ? $"   ·   {unknown} unknown" : ""));
-        StartupRows.ItemsSource = entries.Where(e => e.State != StartupState.Off).Select(e => new ReportRow(e.Name, $"{e.Source}   ·   {(e.State == StartupState.On ? "On" : "Unknown")}", OptimizeLogic.Advice(e))).ToArray();
+        StartupRows.ItemsSource = entries.Where(e => e.State != StartupState.Off).Select(e => new StartupRow(e.Name, $"{e.Source}   ·   {(e.State == StartupState.On ? "On" : "Unknown")}", OptimizeLogic.Advice(e), "Turn off", !locked && OptimizeLogic.CanTurnOff(e) ? e : null)).ToArray();
+        UndoRows.ItemsSource = undoable.Select(r => new StartupRow(OptimizeLogic.FriendlyName(r.Name), $"Turned off {r.TimeUtc.ToLocalTime():d MMM, HH:mm}", "The app itself is still installed", "Undo", r)).ToArray();
+        UndoLabel.Visibility = undoable.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (result.Value.Error is { } problem) { Put(StartupMessage, problem); StartupMessage.Visibility = Visibility.Visible; }
         AutomationProperties.SetName(StartupPanel, $"Starts with Windows, {StartupSummary.Text}");
     }
 

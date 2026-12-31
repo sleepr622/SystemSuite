@@ -96,3 +96,11 @@ The mapped copies matched by hash (xamlfix 401 files; Refresh harness 192). In S
 * The 0.1.8-dev build opened and closed normally on the physical PC.
 * Sign-in test on the physical PC passed the same day (one run): Windows ran the entry left on and skipped the one turned off. Undo and cleanup then removed both test entries.
 * Not tested: power loss, all-user entries, Store app startup tasks and app removal. No independent review yet. The build is unsigned.
+
+## v0.1.9-dev Turn off and Undo buttons - 2026-12-31
+
+* Connected the change log and undo to the Optimize page at the user's request, for the current user's own startup entries only. The app is no longer read-only: this is its one change, and it needs a confirmation.
+* The full Refresh harness passed on the physical PC with 84 checks.
+* Windows Sandbox click-through: No changed nothing, Yes turned the entry off, Undo was still offered after reopening and restored the exact value, undo refused after an outside change, and a damaged log removed every button.
+* Physical PC: four entries offered a button. None was pressed, and startup settings were unchanged.
+* Not tested: load, long runs, screen readers and pressing the buttons on a real app. No independent review yet. The build is unsigned.

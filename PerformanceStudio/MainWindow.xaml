@@ -52,6 +52,14 @@
     <TextBlock Grid.Column="2" Text="{Binding Value}" FontSize="13" TextAlignment="Right"/>
    </Grid>
   </DataTemplate>
+  <DataTemplate x:Key="StartupRowTemplate">
+   <Grid Margin="0,3" MinHeight="27"><Grid.ColumnDefinitions><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1.3*"/><ColumnDefinition Width="90"/></Grid.ColumnDefinitions>
+    <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,10,0"/>
+    <TextBlock Grid.Column="1" Text="{Binding Detail}" ToolTip="{Binding Detail}" Style="{StaticResource Note}" Margin="0,0,10,0"/>
+    <TextBlock Grid.Column="2" Text="{Binding Value}" ToolTip="{Binding Value}" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+    <Button Grid.Column="3" Content="{Binding Action}" Visibility="{Binding ActionVisibility}" Click="StartupAction" Padding="10,3" FontSize="13" HorizontalAlignment="Right" AutomationProperties.Name="{Binding ActionName}"/>
+   </Grid>
+  </DataTemplate>
  </Window.Resources>
  <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
  <Grid Margin="16,16,16,12">
@@ -66,7 +74,7 @@
     <Path Stroke="White" StrokeThickness="2.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 1,13 L 7,13 11,3 16,22 20,10 24,10" HorizontalAlignment="Center" VerticalAlignment="Center"/>
    </Border>
    <StackPanel><TextBlock Text="Performance Studio" FontWeight="SemiBold" FontSize="23"/>
-    <TextBlock x:Name="Subtitle" Style="{StaticResource Note}" Text="Local monitoring   /   Read-only   /   Version unavailable"/></StackPanel>
+    <TextBlock x:Name="Subtitle" Style="{StaticResource Note}" Text="Local monitoring   /   Version unavailable"/></StackPanel>
   </DockPanel>
   <UniformGrid x:Name="TopCards" Grid.Row="1" Rows="1" Columns="3">
    <Border x:Name="CpuCard" Style="{StaticResource Panel}" AutomationProperties.Name="Processor">
@@ -136,7 +144,7 @@
   </Border>
   <StackPanel x:Name="OptimizePanel" Grid.Row="1" Grid.RowSpan="4" Visibility="Collapsed">
    <DockPanel Margin="7,0,7,6"><TextBlock x:Name="ScanBox" DockPanel.Dock="Right" Style="{StaticResource Note}"/>
-    <TextBlock Style="{StaticResource Note}" Text="This page only reports. It never changes Windows."/></DockPanel>
+    <TextBlock Style="{StaticResource Note}" Text="Nothing changes unless you turn it off here and confirm."/></DockPanel>
    <Border x:Name="MemoryPanel" Style="{StaticResource Panel}">
     <StackPanel><TextBlock Style="{StaticResource Label}" Text="Memory by app"/>
      <TextBlock x:Name="MemorySummary" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,4,0,0"/>
@@ -147,8 +155,11 @@
    <Border x:Name="StartupPanel" Style="{StaticResource Panel}">
     <StackPanel><TextBlock Style="{StaticResource Label}" Text="Starts with Windows"/>
      <TextBlock x:Name="StartupSummary" Style="{StaticResource Note}" Margin="0,4,0,6"/>
-     <ItemsControl x:Name="StartupRows" Focusable="False" ItemTemplate="{StaticResource ReportRowTemplate}"/>
-     <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Change these in Task Manager, Startup apps. Services and scheduled tasks aren't included."/></StackPanel>
+     <TextBlock x:Name="StartupMessage" Visibility="Collapsed" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,2,0,6" AutomationProperties.LiveSetting="Polite"/>
+     <ItemsControl x:Name="StartupRows" Focusable="False" ItemTemplate="{StaticResource StartupRowTemplate}"/>
+     <TextBlock x:Name="UndoLabel" Style="{StaticResource Label}" Text="Turned off here" Visibility="Collapsed" Margin="0,10,0,4"/>
+     <ItemsControl x:Name="UndoRows" Focusable="False" ItemTemplate="{StaticResource StartupRowTemplate}"/>
+     <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Only your own startup apps can be turned off here. Use Task Manager, Startup apps, for the rest. Services and scheduled tasks aren't included."/></StackPanel>
    </Border>
    <Border x:Name="OptionalPanel" Style="{StaticResource Panel}">
     <StackPanel><TextBlock Style="{StaticResource Label}" Text="Optional Windows apps"/>

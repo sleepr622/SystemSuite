@@ -37,7 +37,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         var version = (System.Reflection.AssemblyInformationalVersionAttribute?)Attribute.GetCustomAttribute(typeof(MainWindow).Assembly, typeof(System.Reflection.AssemblyInformationalVersionAttribute));
-        if (!string.IsNullOrWhiteSpace(version?.InformationalVersion)) Subtitle.Text = $"Local monitoring   /   Read-only   /   v{version.InformationalVersion}";
+        if (!string.IsNullOrWhiteSpace(version?.InformationalVersion)) Subtitle.Text = $"Local monitoring   /   v{version.InformationalVersion}";
         Prepare();
         var sampler = _sampler;
         _cards =

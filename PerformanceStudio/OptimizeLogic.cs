@@ -5,10 +5,11 @@ namespace PerformanceStudio;
 internal enum StartupState { On, Off, Unknown }
 internal sealed record AppMemory(string Name, int Count, long Bytes);
 internal sealed record MemoryTotals(long Used, long Total, long Cache, long Committed, long Limit);
-internal sealed record StartupEntry(string Name, string Source, StartupState State);
+// Place and Key are set only for current-user entries, the only ones this app can switch.
+internal sealed record StartupEntry(string Name, string Source, StartupState State, StartupPlace? Place = null, string? Key = null);
 internal sealed record OptionalApp(string Name, string Family, string Purpose);
 
-// Report-only rules for the Optimize page. Nothing here reads or changes Windows.
+// Rules for the Optimize page. Nothing here reads or changes Windows.
 internal static class OptimizeLogic
 {
     // Candidates only: useful to some people, and Windows runs without them. Shown when installed.
@@ -67,6 +68,9 @@ internal static class OptimizeLogic
         : entry.Name.Contains("Updater", StringComparison.OrdinalIgnoreCase) ? "Keep: updates apps"
         : entry.Name.StartsWith("RtkAud", StringComparison.OrdinalIgnoreCase) ? "Keep: sound driver helper"
         : null;
+
+    public static bool CanTurnOff(StartupEntry entry) => entry is { State: StartupState.On, Place: not null, Key: not null }
+        && KeepReason(entry) == null && KeepReason(entry with { Name = entry.Key }) == null;
 
     public static string Advice(StartupEntry entry) => entry.State switch
     {

@@ -39,10 +39,10 @@ internal static class OptimizeReader
         using var user = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
         using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         using var machine32 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
-        AddRun(found, user, user, "Run", "This user");
+        AddRun(found, user, user, "Run", "This user", StartupPlace.UserRun);
         AddRun(found, machine, machine, "Run", "All users");
         AddRun(found, machine32, machine, "Run32", "All users");
-        AddFolder(found, Environment.SpecialFolder.Startup, user, "This user");
+        AddFolder(found, Environment.SpecialFolder.Startup, user, "This user", StartupPlace.UserFolder);
         AddFolder(found, Environment.SpecialFolder.CommonStartup, machine, "All users");
         using var packages = user.OpenSubKey(StoreTasks);
         foreach (var family in packages?.GetSubKeyNames() ?? [])
@@ -62,23 +62,23 @@ internal static class OptimizeReader
 
     public static OptionalApp[] OptionalApps() => OptimizeLogic.Candidates.Where(a => Installed(a.Family)).ToArray();
 
-    private static void AddRun(List<StartupEntry> found, RegistryKey root, RegistryKey approvedRoot, string approvedName, string source)
+    private static void AddRun(List<StartupEntry> found, RegistryKey root, RegistryKey approvedRoot, string approvedName, string source, StartupPlace? place = null)
     {
         using var run = root.OpenSubKey(Run);
         using var approved = approvedRoot.OpenSubKey(ApprovedRoot + approvedName);
         foreach (var name in run?.GetValueNames() ?? [])
             if (!string.IsNullOrWhiteSpace(name))
-                found.Add(new(OptimizeLogic.FriendlyName(name), source, OptimizeLogic.Approved(approved?.GetValue(name))));
+                found.Add(new(OptimizeLogic.FriendlyName(name), source, OptimizeLogic.Approved(approved?.GetValue(name)), place, place == null ? null : name));
     }
 
-    private static void AddFolder(List<StartupEntry> found, Environment.SpecialFolder folder, RegistryKey approvedRoot, string source)
+    private static void AddFolder(List<StartupEntry> found, Environment.SpecialFolder folder, RegistryKey approvedRoot, string source, StartupPlace? place = null)
     {
         string path = Environment.GetFolderPath(folder);
         if (!Directory.Exists(path)) return;
         using var approved = approvedRoot.OpenSubKey(ApprovedRoot + "StartupFolder");
         foreach (var name in Directory.EnumerateFiles(path).Select(f => Path.GetFileName(f)))
             if (!name.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase))
-                found.Add(new(OptimizeLogic.FriendlyName(name), source, OptimizeLogic.Approved(approved?.GetValue(name))));
+                found.Add(new(OptimizeLogic.FriendlyName(name), source, OptimizeLogic.Approved(approved?.GetValue(name)), place, place == null ? null : name));
     }
 
     // Reports packages registered for the current user. 122 means packages were found but no buffer was given.

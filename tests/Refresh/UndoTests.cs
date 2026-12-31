@@ -54,6 +54,10 @@ static class UndoTests
             var chat = changes.Apply(changes.Preview(run, "Chat")).Record!;
             Check(changes.Undo(chat.Id).Ok && store.Entries["Chat"]!.SequenceEqual(on), "undo restores exact bytes");
 
+            var ours = changes.Apply(changes.Preview(run, "Chat")).Record!; bool offered = changes.CanUndo(ours); store.Entries["Chat"] = on;
+            Check(offered && !changes.CanUndo(ours) && !changes.CanUndo(chat), "undo is offered only while our change is in place");
+            var mine = new StartupEntry("Game", "This user", StartupState.On, run, "Game");
+            Check(OptimizeLogic.CanTurnOff(mine) && !new[] { mine with { Place = null }, mine with { State = StartupState.Off }, mine with { State = StartupState.Unknown }, mine with { Key = "GoogleUpdater1" }, mine with { Name = "RtkAudUService" } }.Any(OptimizeLogic.CanTurnOff), "turn off is offered only for this user's own entries");
             var stale = changes.Preview(run, "Chat"); store.Entries["Chat"] = [6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; int writes = store.Writes;
             Check(!changes.Apply(stale).Ok && store.Writes == writes, "refuse a stale preview");
             store.Entries["Chat"] = on; chat = changes.Apply(changes.Preview(run, "Chat")).Record!; store.Entries["Chat"] = on; writes = store.Writes;
@@ -73,7 +77,7 @@ static class UndoTests
                 store.Entries["Game"] = now;
                 var one = new ChangeRecord(Guid.NewGuid(), DateTime.UtcNow, run, "Game", null, store.Entries["Off"]!, status);
                 log.Save([.. records, one]); writes = store.Writes;
-                var settled = changes.Recover().Single(r => r.Id == one.Id);
+                var settled = changes.Recover().Records.Single(r => r.Id == one.Id);
                 Check(store.Writes == writes && log.Load().Single(r => r.Id == one.Id).Status == settled.Status, "recovery saves its finding without changing Windows");
                 return settled;
             }
@@ -89,6 +93,7 @@ static class UndoTests
             {
                 if (bad == good) throw new Exception("tamper case did not change the log");
                 File.WriteAllText(path, bad); writes = store.Writes;
+                if (changes.Recover().Error == null) throw new Exception("damaged log not reported");
                 if (changes.Apply(preview).Ok || store.Writes != writes || File.ReadAllText(path) != bad) throw new Exception("damaged log accepted");
             }
             Check(true, "damaged logs block changes and are left untouched");
@@ -128,7 +133,7 @@ static class UndoTests
             {
                 using var child = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"--live die {when}") { UseShellExecute = false })!;
                 Check(child.WaitForExit(20000) && child.ExitCode != 0, $"LIVE process killed {when} the write");
-                var last = changes.Recover()[^1];
+                var last = changes.Recover().Records[^1];
                 if (when == "before") Check(last.Status == ChangeStatus.NotApplied && Snapshot() == original, "LIVE nothing changed");
                 else Check(last.Status == ChangeStatus.Applied && changes.Undo(last.Id).Ok && Snapshot() == original, "LIVE found after the kill and undone");
             }

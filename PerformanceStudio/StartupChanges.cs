@@ -4,7 +4,6 @@ using Microsoft.Win32;
 namespace PerformanceStudio;
 
 // The only change this version knows: turn off one startup entry of the current user, and undo it.
-// Not connected to any button yet.
 internal sealed class StartupChanges(IStartupStore store, ChangeLog log)
 {
     public ChangePreview Preview(StartupPlace place, string name)
@@ -44,12 +43,16 @@ internal sealed class StartupChanges(IStartupStore store, ChangeLog log)
     });
 
     // Run when the app starts: settles anything a crash or power loss interrupted. Never writes to Windows.
-    public IReadOnlyList<ChangeRecord> Recover()
+    public ChangeHistory Recover()
     {
         List<ChangeRecord> records = [];
-        Locked(() => { records = Reconcile(log.Load()); return new(true, ""); });
-        return records;
+        var result = Locked(() => { records = Reconcile(log.Load()); return new(true, ""); });
+        return new(records, result.Ok ? null : result.Message);
     }
+
+    // True only while Windows still holds exactly what this app wrote.
+    public bool CanUndo(ChangeRecord record) => record.Status == ChangeStatus.Applied
+        && store.Exists(record.Place, record.Name) && Same(store.Read(record.Place, record.Name), record.After);
 
     private ChangeResult Finish(List<ChangeRecord> records, ChangeRecord record, byte[]? value, ChangeStatus done, string message)
     {

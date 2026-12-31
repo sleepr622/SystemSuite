@@ -36,9 +36,9 @@ The project .agents/skills directory contains reviewed C# and PowerShell guidanc
 
 The highest observed temperature per sensor over the last 60 seconds is held in process memory (up to 128 samples per sensor). History clears when a reading disappears. Windows uses adapter LUID internally, while HWiNFO groups and reading IDs are tracked separately. A group may change on restart. Different sources may represent the same GPU. No peak is inferred between polls.
 
-## v0.1.7 Optimize page (report only)
+## v0.1.7 Optimize page
 
-Select Optimize to scan; Refresh scans again. It never scans on a timer, changes Windows, or stores or sends results.
+Select Optimize to scan; Refresh scans again. It never scans on a timer or sends results. Since v0.1.9 it can turn off a startup entry; see below.
 
 * Memory by app: PrivateMemorySize64 grouped by process name, with totals from GetPerformanceInfo. Private memory can be compressed or in the page file.
 * Starts with Windows: Run keys, Startup folders and Store app startup tasks. On/off comes from the StartupApproved and AppModel registry data, whose format is observed rather than documented; anything unrecognized shows as Unknown. Services and scheduled tasks are not included.
@@ -46,9 +46,13 @@ Select Optimize to scan; Refresh scans again. It never scans on a timer, changes
 
 Advice is based on entry names, so treat it as a hint.
 
-## v0.1.8 change log and undo (not connected to any button)
+## v0.1.9 Turn off and Undo buttons
 
-ChangeLog.cs and StartupChanges.cs can turn off one startup entry of the current user and restore it. The dashboard does not call them yet, so the app still changes nothing.
+The Optimize page offers Turn off for the current user's own Run key and Startup folder entries, always with a confirmation that defaults to No. Undo appears while Windows still holds the value this app wrote. All-user entries, Store apps, protected and unknown entries stay report-only. This is the only change the app can make.
+
+## v0.1.8 change log and undo
+
+ChangeLog.cs and StartupChanges.cs can turn off one startup entry of the current user and restore it.
 
 * Order: preview, save the log, write one StartupApproved value, read it back, save the result. The startup entry itself is never edited.
 * Undo restores the exact earlier value, and refuses if something else changed the entry since.
