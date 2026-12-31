@@ -6,8 +6,8 @@ namespace PerformanceStudio;
 
 internal enum StartupPlace { UserRun, UserFolder }
 internal enum ChangeStatus { Pending, Applied, UndoPending, Undone, NotApplied, Conflict }
-internal sealed record ChangeRecord(Guid Id, DateTime TimeUtc, StartupPlace Place, string Name, byte[]? Before, byte[] After, ChangeStatus Status);
-internal sealed record ChangePreview(StartupPlace Place, string Name, byte[]? Before, string Summary);
+internal sealed record ChangeRecord(Guid Id, DateTime TimeUtc, StartupPlace Place, string Name, StartupTarget Target, byte[]? Before, byte[] After, ChangeStatus Status);
+internal sealed record ChangePreview(StartupPlace Place, string Name, StartupTarget Target, byte[]? Before, string Summary);
 internal sealed record ChangeHistory(IReadOnlyList<ChangeRecord> Records, string? Error);
 internal sealed record ChangeResult(bool Ok, string Message, ChangeRecord? Record = null);
 internal sealed class ChangeRefusedException(string message) : Exception(message);
@@ -15,6 +15,7 @@ internal sealed class ChangeRefusedException(string message) : Exception(message
 internal interface IStartupStore
 {
     bool Exists(StartupPlace place, string name);
+    StartupTarget Target(StartupPlace place, string name);
     byte[]? Read(StartupPlace place, string name);
     void Write(StartupPlace place, string name, byte[]? value);
 }
@@ -41,7 +42,7 @@ internal sealed class ChangeLog(string path)
         {
             if (new FileInfo(path).Length > MaxBytes) throw new InvalidDataException("too large");
             var document = JsonSerializer.Deserialize<Document>(File.ReadAllBytes(path), Json);
-            if (document is not { Version: 1, Records: { } records } || records.Length > MaxRecords || records.Any(r => !Valid(r))
+            if (document is not { Version: 2, Records: { } records } || records.Length > MaxRecords || records.Any(r => !Valid(r))
                 || records.Select(r => r.Id).Distinct().Count() != records.Length) throw new InvalidDataException("unexpected content");
             return [.. records];
         }
@@ -57,7 +58,7 @@ internal sealed class ChangeLog(string path)
         string temporary = path + ".tmp";
         using (var file = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
         {
-            JsonSerializer.Serialize(file, new Document(1, [.. records]), Json);
+            JsonSerializer.Serialize(file, new Document(2, [.. records]), Json);
             file.Flush(true);
         }
         File.Move(temporary, path, true);
@@ -77,6 +78,7 @@ internal sealed class ChangeLog(string path)
     public static bool ValidName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Length <= 255 && !name.Any(char.IsControl);
 
     private static bool Valid(ChangeRecord? r) => r != null && r.Id != Guid.Empty && Enum.IsDefined(r.Place) && Enum.IsDefined(r.Status) && ValidName(r.Name)
+        && r.Target is { Command: { Length: > 0 and <= 8192 }, App: { Length: > 0 } }
         && r.Before is null or { Length: 12 } && r!.After is { Length: 12 } && OptimizeLogic.Approved(r.After) == StartupState.Off
         && OptimizeLogic.Approved(r.Before) == StartupState.On;
 }

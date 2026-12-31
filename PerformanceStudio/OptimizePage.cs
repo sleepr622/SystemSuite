@@ -15,8 +15,8 @@ internal sealed record StartupRow(string Name, string Detail, string Value, stri
     public override string ToString() => $"{Name}, {Detail}, {Value}";
 }
 
-// Scans when opened or refreshed, never on a timer. The only change it can make is turning off one of the
-// current user's startup entries after a confirmation, and undoing that.
+// Scans when opened or refreshed, never on a timer. The only change it can make is turning off a verified,
+// approved app in the current user's startup entries after a confirmation, and undoing that.
 public partial class MainWindow
 {
     private bool _optimize, _scanning, _scanAgain, _changing;
@@ -55,10 +55,10 @@ public partial class MainWindow
         if (_scanAgain) { _scanAgain = false; ScanIfOpen(); }
     }
 
-    private (StartupEntry[] Entries, ChangeRecord[] Undoable, string? Error) ReadStartup()
+    private (StartupEntry[] Entries, (ChangeRecord Record, bool CanUndo)[] Off, string? Error) ReadStartup()
     {
         var history = _changes.Recover();
-        return (OptimizeReader.Startup(), history.Records.Where(_changes.CanUndo).Reverse().ToArray(), history.Error);
+        return (OptimizeReader.Startup(), history.Records.Where(_changes.StillOff).Reverse().Select(r => (r, _changes.CanUndo(r))).ToArray(), history.Error);
     }
 
     private async void StartupAction(object sender, RoutedEventArgs e)
@@ -108,16 +108,16 @@ public partial class MainWindow
         AutomationProperties.SetName(MemoryPanel, $"Memory by app, {MemorySummary.Text}, {MemoryAdviceBox.Text}");
     }
 
-    private void ShowStartup(((StartupEntry[] Entries, ChangeRecord[] Undoable, string? Error) Value, string? Error) result)
+    private void ShowStartup(((StartupEntry[] Entries, (ChangeRecord Record, bool CanUndo)[] Off, string? Error) Value, string? Error) result)
     {
         var entries = result.Value.Entries ?? [];
-        var undoable = result.Value.Undoable ?? [];
+        var turnedOff = result.Value.Off ?? [];
         bool locked = result.Value.Error != null;
         int on = entries.Count(e => e.State == StartupState.On), off = entries.Count(e => e.State == StartupState.Off), unknown = entries.Length - on - off;
         Put(StartupSummary, result.Error ?? $"{on} on   ·   {off} already off" + (unknown > 0 ? $"   ·   {unknown} unknown" : ""));
         StartupRows.ItemsSource = entries.Where(e => e.State != StartupState.Off).Select(e => new StartupRow(e.Name, $"{e.Source}   ·   {(e.State == StartupState.On ? "On" : "Unknown")}", OptimizeLogic.Advice(e), "Turn off", !locked && OptimizeLogic.CanTurnOff(e) ? e : null)).ToArray();
-        UndoRows.ItemsSource = undoable.Select(r => new StartupRow(OptimizeLogic.FriendlyName(r.Name), $"Turned off {r.TimeUtc.ToLocalTime():d MMM, HH:mm}", "The app itself is still installed", "Undo", r)).ToArray();
-        UndoLabel.Visibility = undoable.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UndoRows.ItemsSource = turnedOff.Select(r => new StartupRow(OptimizeLogic.FriendlyName(r.Record.Name), $"Turned off {r.Record.TimeUtc.ToLocalTime():d MMM, HH:mm}", r.CanUndo ? "The app itself is still installed" : "The app has changed. Use Task Manager", "Undo", r.CanUndo ? r.Record : null)).ToArray();
+        UndoLabel.Visibility = turnedOff.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (result.Value.Error is { } problem) { Put(StartupMessage, problem); StartupMessage.Visibility = Visibility.Visible; }
         AutomationProperties.SetName(StartupPanel, $"Starts with Windows, {StartupSummary.Text}");
     }

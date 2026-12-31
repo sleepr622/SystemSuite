@@ -44,7 +44,15 @@ Select Optimize to scan; Refresh scans again. It never scans on a timer or sends
 * Starts with Windows: Run keys, Startup folders and Store app startup tasks. On/off comes from the StartupApproved and AppModel registry data, whose format is observed rather than documented; anything unrecognized shows as Unknown. Services and scheduled tasks are not included.
 * Optional Windows apps: a fixed list checked for the current user with GetPackagesByPackageFamily. Reinstall availability is not checked.
 
-Advice is based on entry names, so treat it as a hint.
+Keep advice is based on entry names, so treat it as a hint.
+
+## v0.1.10 verified apps only
+
+Turn off is offered only when the entry is a plain full path to a program on a short approved list (currently Gemini and Ollama), with no arguments, and Windows confirms an embedded signature from the expected publisher. Everything else is report-only, which replaces the wider rule described under v0.1.9.
+
+Each change is tied to the entry's exact command, or for a shortcut its target, arguments and working folder. That and the signature are checked in the preview, again just before writing, and again afterwards; Undo does the same. If the entry was swapped during the change, its setting is put back. If an app moves or changes its startup command, Undo refuses and points to Task Manager. The signature check never goes online, so it does not detect revoked certificates. Another program running as the same user could still edit the registry or the log directly.
+
+The change log is now version 2 and rejects version 1. The change lock covers all sessions of the same Windows account.
 
 ## v0.1.9 Turn off and Undo buttons
 

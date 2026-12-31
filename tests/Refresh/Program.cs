@@ -96,7 +96,7 @@ namespace PerformanceStudio
             Check(OptimizeLogic.FriendlyName("App_0123456789ABCDEF0123456789abcdef")=="App" && OptimizeLogic.FriendlyName("Tool.lnk")=="Tool" && OptimizeLogic.FriendlyName("My_App")=="My_App","startup names");
             var security=new StartupEntry("SecurityHealth","All users",StartupState.On);
             Check(OptimizeLogic.Advice(security).StartsWith("Keep") && !OptimizeLogic.Advice(security with {Source="This user"}).StartsWith("Keep"),"protect only the real security entry");
-            Check(new[]{"GoogleUpdaterTaskUser1","RtkAudUService"}.All(n=>OptimizeLogic.Advice(new(n,"This user",StartupState.On)).StartsWith("Keep")) && OptimizeLogic.Advice(new("Game","This user",StartupState.On)).StartsWith("Turn off"),"keep updaters and sound helpers");
+            Check(new[]{"GoogleUpdaterTaskUser1","RtkAudUService"}.All(n=>OptimizeLogic.Advice(new(n,"This user",StartupState.On)).StartsWith("Keep")) && OptimizeLogic.Advice(new("Game","This user",StartupState.On)).StartsWith("Not verified"),"keep updaters and sound helpers");
             Check(OptimizeLogic.Sort([new("b","x",StartupState.Off),new("z","x",StartupState.On),new("a","x",StartupState.Unknown)]).Select(e=>e.Name).SequenceEqual(["z","a","b"]),"entries that are on come first");
             Check(OptimizeLogic.MemoryAdvice(new(50,100,0,95,100)).Contains("limit") && OptimizeLogic.MemoryAdvice(new(95,100,0,50,100)).StartsWith("Little RAM") && OptimizeLogic.MemoryAdvice(new(57,100,0,50,100)).Contains("healthy") && OptimizeLogic.MemoryAdvice(new(0,0,0,0,0)).Contains("unavailable"),"memory advice");
             string[] core=["WindowsStore","SecHealthUI","DesktopAppInstaller","Edge","WebExperience","VCLibs","WindowsTerminal"];

@@ -68,7 +68,7 @@ internal static class OptimizeReader
         using var approved = approvedRoot.OpenSubKey(ApprovedRoot + approvedName);
         foreach (var name in run?.GetValueNames() ?? [])
             if (!string.IsNullOrWhiteSpace(name))
-                found.Add(new(OptimizeLogic.FriendlyName(name), source, OptimizeLogic.Approved(approved?.GetValue(name)), place, place == null ? null : name));
+                found.Add(new(OptimizeLogic.FriendlyName(name), source, OptimizeLogic.Approved(approved?.GetValue(name)), place, place == null ? null : name, place is { } own ? new RegistryStartupStore().Target(own, name).App : null));
     }
 
     private static void AddFolder(List<StartupEntry> found, Environment.SpecialFolder folder, RegistryKey approvedRoot, string source, StartupPlace? place = null)
@@ -78,7 +78,7 @@ internal static class OptimizeReader
         using var approved = approvedRoot.OpenSubKey(ApprovedRoot + "StartupFolder");
         foreach (var name in Directory.EnumerateFiles(path).Select(f => Path.GetFileName(f)))
             if (!name.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase))
-                found.Add(new(OptimizeLogic.FriendlyName(name), source, OptimizeLogic.Approved(approved?.GetValue(name)), place, place == null ? null : name));
+                found.Add(new(OptimizeLogic.FriendlyName(name), source, OptimizeLogic.Approved(approved?.GetValue(name)), place, place == null ? null : name, place is { } own ? new RegistryStartupStore().Target(own, name).App : null));
     }
 
     // Reports packages registered for the current user. 122 means packages were found but no buffer was given.

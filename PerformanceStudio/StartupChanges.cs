@@ -1,4 +1,6 @@
 using System.IO;
+using System.Security.Principal;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
 namespace PerformanceStudio;
@@ -14,17 +16,20 @@ internal sealed class StartupChanges(IStartupStore store, ChangeLog log)
         var before = store.Read(place, name);
         if (before is not (null or { Length: 12 }) || OptimizeLogic.Approved(before) == StartupState.Unknown) throw new ChangeRefusedException($"Windows stores {name} in a form this app doesn't recognize.");
         if (OptimizeLogic.Approved(before) == StartupState.Off) throw new ChangeRefusedException($"{name} is already off.");
-        return new(place, name, before, $"{OptimizeLogic.FriendlyName(name)} will no longer start when you sign in. The app itself stays installed, and this can be undone.");
+        var target = store.Target(place, name);
+        if (target.App == null) throw new ChangeRefusedException($"{OptimizeLogic.FriendlyName(name)} isn't an app this version can verify. Use Task Manager, Startup apps, instead.");
+        return new(place, name, target, before, $"{OptimizeLogic.FriendlyName(name)} will no longer start when you sign in. The app itself stays installed, and this can be undone.\n\nVerified app: {target.App}\nStarts: {target.Command}");
     }
 
     public ChangeResult Apply(ChangePreview preview) => Locked(() =>
     {
         var records = Reconcile(log.Load());
         var now = Preview(preview.Place, preview.Name);
+        if (now.Target != preview.Target) throw new ChangeRefusedException("This entry now starts something else. Nothing was changed.");
         if (!Same(now.Before, preview.Before)) throw new ChangeRefusedException("This entry changed after the preview. Preview it again.");
         ChangeLog.MakeRoom(records);
         byte[] after = [3, 0, 0, 0, .. BitConverter.GetBytes(DateTime.UtcNow.ToFileTimeUtc())];
-        var record = new ChangeRecord(Guid.NewGuid(), DateTime.UtcNow, preview.Place, preview.Name, preview.Before, after, ChangeStatus.Pending);
+        var record = new ChangeRecord(Guid.NewGuid(), DateTime.UtcNow, preview.Place, preview.Name, preview.Target, preview.Before, after, ChangeStatus.Pending);
         records.Add(record);
         log.Save(records);
         return Finish(records, record, after, ChangeStatus.Applied, "Turned off.");
@@ -37,6 +42,7 @@ internal sealed class StartupChanges(IStartupStore store, ChangeLog log)
         if (record.Status != ChangeStatus.Applied) throw new ChangeRefusedException("That change has nothing to undo.");
         if (!store.Exists(record.Place, record.Name)) throw new ChangeRefusedException("That startup entry no longer exists.");
         if (!Same(store.Read(record.Place, record.Name), record.After)) throw new ChangeRefusedException("This entry was changed by something else, so undo left it alone.");
+        if (store.Target(record.Place, record.Name) != record.Target) throw new ChangeRefusedException("This entry now starts something else, or the app can't be verified. Undo left it alone. Use Task Manager, Startup apps.");
         record = Replace(records, record with { Status = ChangeStatus.UndoPending });
         log.Save(records);
         return Finish(records, record, record.Before, ChangeStatus.Undone, "Restored.");
@@ -50,18 +56,27 @@ internal sealed class StartupChanges(IStartupStore store, ChangeLog log)
         return new(records, result.Ok ? null : result.Message);
     }
 
-    // True only while Windows still holds exactly what this app wrote.
-    public bool CanUndo(ChangeRecord record) => record.Status == ChangeStatus.Applied
+    // Undo needs both: Windows still holds what this app wrote, and the entry still starts the same verified app.
+    public bool CanUndo(ChangeRecord record) => StillOff(record) && store.Target(record.Place, record.Name) == record.Target;
+
+    public bool StillOff(ChangeRecord record) => record.Status == ChangeStatus.Applied
         && store.Exists(record.Place, record.Name) && Same(store.Read(record.Place, record.Name), record.After);
 
     private ChangeResult Finish(List<ChangeRecord> records, ChangeRecord record, byte[]? value, ChangeStatus done, string message)
     {
         string? error = null;
+        var previous = store.Read(record.Place, record.Name);
         try { store.Write(record.Place, record.Name, value); }
         catch (Exception e) { error = e.GetType().Name; }
+        // Windows can't check and write in one step. If the entry was swapped in between, put its setting back.
+        bool swapped = !store.Exists(record.Place, record.Name) || store.Target(record.Place, record.Name) != record.Target;
+        if (swapped && Same(store.Read(record.Place, record.Name), value))
+            try { store.Write(record.Place, record.Name, previous); }
+            catch (Exception e) { error = e.GetType().Name; }
         // Trust what Windows now holds, not whether the write returned.
         record = Replace(records, Settle(record));
         log.Save(records);
+        if (swapped) return new(false, record.Status == done ? "This entry was swapped during the change and couldn't be put back. Check it in Task Manager, Startup apps." : "This entry was swapped during the change, so its setting was put back.", record);
         return record.Status == done ? new(true, message, record) : new(false, $"The change didn't take effect{(error == null ? "" : $" ({error})")}.", record);
     }
 
@@ -91,9 +106,12 @@ internal sealed class StartupChanges(IStartupStore store, ChangeLog log)
     private static ChangeRecord Replace(List<ChangeRecord> records, ChangeRecord record) => records[records.FindIndex(r => r.Id == record.Id)] = record;
     private static bool Same(byte[]? a, byte[]? b) => a is null || b is null ? a is null && b is null : a.AsSpan().SequenceEqual(b);
 
+    // One name per Windows account, shared by all of its sessions.
+    internal static string LockName => $@"Global\PerformanceStudio.Changes.{WindowsIdentity.GetCurrent().User}";
+
     private static ChangeResult Locked(Func<ChangeResult> action)
     {
-        using var mutex = new Mutex(false, @"Local\PerformanceStudio.Changes");
+        using var mutex = new Mutex(false, LockName);
         bool held = false;
         try
         {
@@ -121,6 +139,32 @@ internal sealed class RegistryStartupStore : IStartupStore
                 && File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), name));
         using var run = Registry.CurrentUser.OpenSubKey(Run);
         return run?.GetValueNames().Contains(name, StringComparer.OrdinalIgnoreCase) == true;
+    }
+
+    // Reads the entry fresh every time. Anything unreadable or unusual gets no App, so it can't be changed.
+    public StartupTarget Target(StartupPlace place, string name)
+    {
+        string command = "";
+        try
+        {
+            string? program;
+            if (place == StartupPlace.UserRun)
+            {
+                using var run = Registry.CurrentUser.OpenSubKey(Run);
+                if (run?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not string text) return new("", null);
+                command = text;
+                program = run.GetValueKind(name) == RegistryValueKind.String ? ApprovedApps.Program(text) : null;
+            }
+            else
+            {
+                if (!name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(name) != name) return new("", null);
+                var link = Shortcut.Read(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), name));
+                command = $"\"{link.Path}\" {link.Arguments}".TrimEnd() + (link.Folder == "" ? "" : $" (in {link.Folder})");
+                program = link.Arguments == "" && ApprovedApps.LocalExe(link.Path) ? link.Path : null;
+            }
+            return new(command, ApprovedApps.Match(program, Signature.Publisher));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException or COMException or ArgumentException or NotSupportedException or System.Security.Cryptography.CryptographicException) { return new(command, null); }
     }
 
     public byte[]? Read(StartupPlace place, string name)

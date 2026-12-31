@@ -5,8 +5,8 @@ namespace PerformanceStudio;
 internal enum StartupState { On, Off, Unknown }
 internal sealed record AppMemory(string Name, int Count, long Bytes);
 internal sealed record MemoryTotals(long Used, long Total, long Cache, long Committed, long Limit);
-// Place and Key are set only for current-user entries, the only ones this app can switch.
-internal sealed record StartupEntry(string Name, string Source, StartupState State, StartupPlace? Place = null, string? Key = null);
+// Place and Key are set only for current-user entries. App is set only for verified, approved apps, the only ones this app can switch.
+internal sealed record StartupEntry(string Name, string Source, StartupState State, StartupPlace? Place = null, string? Key = null, string? App = null);
 internal sealed record OptionalApp(string Name, string Family, string Purpose);
 
 // Rules for the Optimize page. Nothing here reads or changes Windows.
@@ -69,14 +69,14 @@ internal static class OptimizeLogic
         : entry.Name.StartsWith("RtkAud", StringComparison.OrdinalIgnoreCase) ? "Keep: sound driver helper"
         : null;
 
-    public static bool CanTurnOff(StartupEntry entry) => entry is { State: StartupState.On, Place: not null, Key: not null }
+    public static bool CanTurnOff(StartupEntry entry) => entry is { State: StartupState.On, Place: not null, Key: not null, App: not null }
         && KeepReason(entry) == null && KeepReason(entry with { Name = entry.Key }) == null;
 
     public static string Advice(StartupEntry entry) => entry.State switch
     {
         StartupState.Off => "Already off",
         StartupState.Unknown => "Check in Task Manager",
-        _ => KeepReason(entry) ?? "Turn off if you don't need it at sign-in"
+        _ => KeepReason(entry) ?? (entry.App != null ? "Turn off if you don't need it at sign-in" : "Not verified. Check what it does first")
     };
 
     public static StartupEntry[] Sort(IEnumerable<StartupEntry> entries) => entries

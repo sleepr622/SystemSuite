@@ -9,7 +9,7 @@ static class SignInTest
     const string On = "PerformanceStudioTestOn", Off = "PerformanceStudioTestOff";
     static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PerformanceStudio", "signin-test");
     static string Marker(string name) => Path.Combine(Folder, name + ".txt");
-    static StartupChanges Changes() => new(new RegistryStartupStore(), new ChangeLog(Path.Combine(Folder, "changes.json")));
+    static StartupChanges Changes() => new(new Trusting(new RegistryStartupStore()), new ChangeLog(Path.Combine(Folder, "changes.json")));
 
     public static void Run(string step)
     {

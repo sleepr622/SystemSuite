@@ -104,3 +104,13 @@ The mapped copies matched by hash (xamlfix 401 files; Refresh harness 192). In S
 * Windows Sandbox click-through: No changed nothing, Yes turned the entry off, Undo was still offered after reopening and restored the exact value, undo refused after an outside change, and a damaged log removed every button.
 * Physical PC: four entries offered a button. None was pressed, and startup settings were unchanged.
 * Not tested: load, long runs, screen readers and pressing the buttons on a real app. No independent review yet. The build is unsigned.
+
+## v0.1.10-dev startup safety fixes - 2026-12-31
+
+* Fixes three findings from the review of `456b0ee`: a startup target could change after confirmation, protection relied on a few names, and the change lock covered only one Windows session. Records now also hold the exact target.
+* The full Refresh harness passed on the physical PC with 94 checks.
+* Windows Sandbox: 25 live checks passed using the real signed Gemini and Ollama programs. Unsigned, edited and wrong-publisher copies, added arguments, swapped programs and changed shortcuts were refused.
+* Sandbox click-through: decline, confirm, reopen and undo worked. A swap while the confirmation was open changed nothing, and Undo was withdrawn after a swap.
+* Physical PC: only Gemini and Ollama offer a button. None was pressed, and startup settings were unchanged.
+* Not tested: two Windows sessions at once, a real app update, and pressing the buttons on a real app.
+* Still open from the review: memory labels, temperature snapshot consistency and sleep/resume. The build is unsigned.
