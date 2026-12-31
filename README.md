@@ -57,3 +57,5 @@ ChangeLog.cs and StartupChanges.cs can turn off one startup entry of the current
 * The log is plain JSON in the user's local app data. It is not protected against tampering by programs running as the same user.
 
 `dotnet run --project tests/Refresh -c Release -- --undo` runs only the undo checks, in memory. `--live` writes to the registry and refuses to run outside Windows Sandbox.
+
+`--signin setup`, then sign out and in, then `--signin check` and `--signin cleanup`: a manual check that Windows skips an entry this app turned off. It adds two temporary startup entries for the current user, and cleanup removes them.

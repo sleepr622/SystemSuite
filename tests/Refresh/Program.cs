@@ -108,6 +108,7 @@ namespace PerformanceStudio
         static void Main(string[] args)
         {
             if (args.Length > 0 && args[0]=="--live") { UndoTests.Live(args); return; }
+            if (args.Length == 2 && args[0]=="--signin") { SignInTest.Run(args[1]); return; }
             if (args.Length > 0 && args[0]=="--undo") { UndoTests.Run(); return; }
             UndoTests.Run();
             CheckOptimize();
