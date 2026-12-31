@@ -94,4 +94,5 @@ The mapped copies matched by hash (xamlfix 401 files; Refresh harness 192). In S
 * The full Refresh harness passed on the physical PC with 82 checks, 26 of them new and in memory. The PC's startup settings were identical before and after.
 * Windows Sandbox, real registry: turning off and undoing restored the exact earlier values. The process was killed before and after the write; both cases were identified afterwards, and the applied change was undone.
 * The 0.1.8-dev build opened and closed normally on the physical PC.
-* Not tested: that Windows skips a turned-off entry at the next sign-in, power loss, all-user entries, Store app startup tasks and app removal. No independent review yet. The build is unsigned.
+* Sign-in test on the physical PC passed the same day (one run): Windows ran the entry left on and skipped the one turned off. Undo and cleanup then removed both test entries.
+* Not tested: power loss, all-user entries, Store app startup tasks and app removal. No independent review yet. The build is unsigned.
