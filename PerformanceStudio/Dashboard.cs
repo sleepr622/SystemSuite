@@ -31,6 +31,7 @@ public partial class MainWindow
             Rows.Children.Add(grid);
         }
         BindOptions([]);
+        RefreshButton.Click += (_,_) => ScanIfOpen();
     }
 
     private void ChangeTheme(object sender, RoutedEventArgs e)

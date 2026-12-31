@@ -35,3 +35,13 @@ Optional HWiNFO SM2 shared data (format versions 1 and 2) can supply CPU package
 The project .agents/skills directory contains reviewed C# and PowerShell guidance and licenses from https://github.com/sickn33/agentic-awesome-skills/tree/48e0c41310732af5a699763d7a98a7379ab304cb/skills . Open the extracted root in Codex to discover them. They are excluded from application builds.
 
 The highest observed temperature per sensor over the last 60 seconds is held in process memory (up to 128 samples per sensor). History clears when a reading disappears. Windows uses adapter LUID internally, while HWiNFO groups and reading IDs are tracked separately. A group may change on restart. Different sources may represent the same GPU. No peak is inferred between polls.
+
+## v0.1.7 Optimize page (report only)
+
+Select Optimize to scan; Refresh scans again. It never scans on a timer, changes Windows, or stores or sends results.
+
+* Memory by app: PrivateMemorySize64 grouped by process name, with totals from GetPerformanceInfo. Private memory can be compressed or in the page file.
+* Starts with Windows: Run keys, Startup folders and Store app startup tasks. On/off comes from the StartupApproved and AppModel registry data, whose format is observed rather than documented; anything unrecognized shows as Unknown. Services and scheduled tasks are not included.
+* Optional Windows apps: a fixed list checked for the current user with GetPackagesByPackageFamily. Reinstall availability is not checked.
+
+Advice is based on entry names, so treat it as a hint.

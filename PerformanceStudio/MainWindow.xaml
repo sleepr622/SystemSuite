@@ -45,14 +45,22 @@
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <DataTemplate x:Key="ReportRowTemplate">
+   <Grid Margin="0,5"><Grid.ColumnDefinitions><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1.1*"/></Grid.ColumnDefinitions>
+    <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+    <TextBlock Grid.Column="1" Text="{Binding Detail}" ToolTip="{Binding Detail}" Style="{StaticResource Note}" Margin="0,0,10,0"/>
+    <TextBlock Grid.Column="2" Text="{Binding Value}" FontSize="13" TextAlignment="Right"/>
+   </Grid>
+  </DataTemplate>
  </Window.Resources>
- <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+ <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
  <Grid Margin="16,16,16,12">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="273"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <DockPanel Margin="7,0,7,11">
    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+    <Button x:Name="PageButton" Click="TogglePage" Content="Optimize" Margin="0,0,9,0"/>
     <Button x:Name="Theme" Click="ChangeTheme" Content="Dark mode" Margin="0,0,9,0"/>
-    <Button Click="Refresh_Click" Background="#2458D1" Foreground="#FFFFFF" Content="Refresh" AutomationProperties.Name="Refresh readings"/>
+    <Button x:Name="RefreshButton" Click="Refresh_Click" Background="#2458D1" Foreground="#FFFFFF" Content="Refresh" AutomationProperties.Name="Refresh readings"/>
    </StackPanel>
    <Border Width="42" Height="42" CornerRadius="12" Background="#2458D1" Margin="0,0,12,0">
     <Path Stroke="White" StrokeThickness="2.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 1,13 L 7,13 11,3 16,22 20,10 24,10" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -60,7 +68,7 @@
    <StackPanel><TextBlock Text="Performance Studio" FontWeight="SemiBold" FontSize="23"/>
     <TextBlock x:Name="Subtitle" Style="{StaticResource Note}" Text="Local monitoring   /   Read-only   /   Version unavailable"/></StackPanel>
   </DockPanel>
-  <UniformGrid Grid.Row="1" Rows="1" Columns="3">
+  <UniformGrid x:Name="TopCards" Grid.Row="1" Rows="1" Columns="3">
    <Border x:Name="CpuCard" Style="{StaticResource Panel}" AutomationProperties.Name="Processor">
     <StackPanel>
      <DockPanel><Ellipse Width="9" Height="9" Fill="{DynamicResource CPU}" Margin="0,0,8,0"/><TextBlock Text="Processor" Style="{StaticResource Label}"/></DockPanel>
@@ -89,7 +97,7 @@
     </StackPanel>
    </Border>
   </UniformGrid>
-  <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="1.35*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <Grid x:Name="MiddleCards" Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="1.35*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
    <Border x:Name="ProcessCard" Style="{StaticResource Panel}" AutomationProperties.Name="Top processes by working set">
     <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <DockPanel><TextBlock DockPanel.Dock="Right" x:Name="ProcessBox" Style="{StaticResource Note}"/>
@@ -126,6 +134,29 @@
   <Border Grid.Row="4" Style="{StaticResource Panel}" x:Name="GpuCard" AutomationProperties.Name="GPU engines">
   <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="180"/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel><TextBlock Style="{StaticResource Label}" Text="GPU engines (experimental)"/><TextBlock x:Name="GpuBox" Style="{StaticResource Note}" Text="Collecting"/></StackPanel><TextBlock Grid.Column="1" x:Name="GpuDetail" TextWrapping="Wrap" Text="Collecting GPU counters" ToolTip="Busiest observed engine per adapter, summed across processes; adapter LUIDs. Hardware validation pending."/></Grid>
   </Border>
+  <StackPanel x:Name="OptimizePanel" Grid.Row="1" Grid.RowSpan="4" Visibility="Collapsed">
+   <DockPanel Margin="7,0,7,6"><TextBlock x:Name="ScanBox" DockPanel.Dock="Right" Style="{StaticResource Note}"/>
+    <TextBlock Style="{StaticResource Note}" Text="This page only reports. It never changes Windows."/></DockPanel>
+   <Border x:Name="MemoryPanel" Style="{StaticResource Panel}">
+    <StackPanel><TextBlock Style="{StaticResource Label}" Text="Memory by app"/>
+     <TextBlock x:Name="MemorySummary" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+     <TextBlock x:Name="MemoryAdviceBox" TextWrapping="Wrap" Margin="0,8,0,6"/>
+     <ItemsControl x:Name="MemoryRows" Focusable="False" ItemTemplate="{StaticResource ReportRowTemplate}"/>
+     <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Private memory per app. Some of it may be compressed or in the page file."/></StackPanel>
+   </Border>
+   <Border x:Name="StartupPanel" Style="{StaticResource Panel}">
+    <StackPanel><TextBlock Style="{StaticResource Label}" Text="Starts with Windows"/>
+     <TextBlock x:Name="StartupSummary" Style="{StaticResource Note}" Margin="0,4,0,6"/>
+     <ItemsControl x:Name="StartupRows" Focusable="False" ItemTemplate="{StaticResource ReportRowTemplate}"/>
+     <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Change these in Task Manager, Startup apps. Services and scheduled tasks aren't included."/></StackPanel>
+   </Border>
+   <Border x:Name="OptionalPanel" Style="{StaticResource Panel}">
+    <StackPanel><TextBlock Style="{StaticResource Label}" Text="Optional Windows apps"/>
+     <TextBlock x:Name="OptionalSummary" Style="{StaticResource Note}" Margin="0,4,0,6"/>
+     <ItemsControl x:Name="OptionalRows" Focusable="False" ItemTemplate="{StaticResource ReportRowTemplate}"/>
+     <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Remove these in Settings, Apps. Removing them mainly saves space and clutter. Reinstall options haven't been checked."/></StackPanel>
+   </Border>
+  </StackPanel>
   <DockPanel Grid.Row="5" Margin="9,9,9,3">
    <TextBlock DockPanel.Dock="Right" Text="Local sample times   ·   Slower when minimized" Style="{StaticResource Note}"/>
    <TextBlock x:Name="OwnBox" Style="{StaticResource Note}" Text="Measuring Studio…" ToolTip="This process only. Includes shared working set pages. CPU averaged since the last reading."/>

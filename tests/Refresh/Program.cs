@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using System.Collections.Concurrent;
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("windows")]
 
 namespace System.Windows
 {
@@ -83,8 +84,30 @@ namespace PerformanceStudio
             if (!ok) throw new Exception(name);
             Console.WriteLine("PASS " + name);
         }
+        static void CheckOptimize()
+        {
+            var groups=OptimizeLogic.Group([("a",5),("B",10),("A",20),("bad",-1),("",9),("c",1)],2);
+            Check(groups.Length==2 && groups[0]==new AppMemory("a",2,25) && groups[1].Name=="B","group memory by app");
+            byte[] Flag(byte first)=>[first,0,0,0,0,0,0,0,0,0,0,0];
+            Check(OptimizeLogic.Approved(null)==StartupState.On && OptimizeLogic.Approved(Flag(2))==StartupState.On && OptimizeLogic.Approved(Flag(6))==StartupState.On,"startup entry on");
+            Check(OptimizeLogic.Approved(Flag(3))==StartupState.Off && OptimizeLogic.Approved(Flag(7))==StartupState.Off,"startup entry off");
+            Check(OptimizeLogic.Approved(Array.Empty<byte>())==StartupState.Unknown && OptimizeLogic.Approved(Flag(99))==StartupState.Unknown && OptimizeLogic.Approved("text")==StartupState.Unknown,"unrecognized startup record is unknown");
+            Check(new object?[]{0,1,2,3,4,5,null}.Select(OptimizeLogic.Task).SequenceEqual([StartupState.Off,StartupState.Off,StartupState.On,StartupState.Off,StartupState.On,StartupState.Unknown,StartupState.Unknown]),"store startup states");
+            Check(OptimizeLogic.FriendlyName("App_0123456789ABCDEF0123456789abcdef")=="App" && OptimizeLogic.FriendlyName("Tool.lnk")=="Tool" && OptimizeLogic.FriendlyName("My_App")=="My_App","startup names");
+            var security=new StartupEntry("SecurityHealth","All users",StartupState.On);
+            Check(OptimizeLogic.Advice(security).StartsWith("Keep") && !OptimizeLogic.Advice(security with {Source="This user"}).StartsWith("Keep"),"protect only the real security entry");
+            Check(new[]{"GoogleUpdaterTaskUser1","RtkAudUService"}.All(n=>OptimizeLogic.Advice(new(n,"This user",StartupState.On)).StartsWith("Keep")) && OptimizeLogic.Advice(new("Game","This user",StartupState.On)).StartsWith("Turn off"),"keep updaters and sound helpers");
+            Check(OptimizeLogic.Sort([new("b","x",StartupState.Off),new("z","x",StartupState.On),new("a","x",StartupState.Unknown)]).Select(e=>e.Name).SequenceEqual(["z","a","b"]),"entries that are on come first");
+            Check(OptimizeLogic.MemoryAdvice(new(50,100,0,95,100)).Contains("limit") && OptimizeLogic.MemoryAdvice(new(95,100,0,50,100)).StartsWith("Little RAM") && OptimizeLogic.MemoryAdvice(new(57,100,0,50,100)).Contains("healthy") && OptimizeLogic.MemoryAdvice(new(0,0,0,0,0)).Contains("unavailable"),"memory advice");
+            string[] core=["WindowsStore","SecHealthUI","DesktopAppInstaller","Edge","WebExperience","VCLibs","WindowsTerminal"];
+            Check(OptimizeLogic.Candidates.All(a=>!core.Any(a.Family.Contains)) && OptimizeLogic.Candidates.Select(a=>a.Family).Distinct().Count()==OptimizeLogic.Candidates.Length,"no core Windows apps suggested");
+            var totals=OptimizeReader.Totals(); var startup=OptimizeReader.Startup();
+            Check(totals.Used>0 && totals.Used<totals.Total && totals.Committed<=totals.Limit && OptimizeReader.Apps(8).Length>0,"live memory report");
+            Console.WriteLine($"Optimize diagnostic: committed {OptimizeLogic.Size(totals.Committed)} of {OptimizeLogic.Size(totals.Limit)}; startup {startup.Count(e=>e.State==StartupState.On)} on, {startup.Count(e=>e.State==StartupState.Off)} off, {startup.Count(e=>e.State==StartupState.Unknown)} unknown; {OptimizeReader.OptionalApps().Length} optional apps");
+        }
         static void Main()
         {
+            CheckOptimize();
             var gpuInstance = "pid_1_luid_0x1_0x2_phys_0_eng_1_engtype_3D";
             Check(GpuEngineLogic.TryParse(gpuInstance, out var gpuKey) && gpuKey == new GpuEngineKey(new(1, 2), 0, 1), "GPU instance parse");
             Check(!GpuEngineLogic.TryParse("pid_bad_luid_0x1_0x2_phys_0_eng_1_engtype_3D", out _), "reject malformed GPU instance");

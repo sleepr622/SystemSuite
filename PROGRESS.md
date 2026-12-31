@@ -80,3 +80,10 @@ The mapped copies matched by hash (xamlfix 401 files; Refresh harness 192). In S
 * Physical PC, near idle: CPU (Tctl/Tdie) and CPU Die (average) followed HWiNFO across 11 paired samples. Mismatches occurred when a sample fell between updates. Own use was 0.22% CPU and 89 MiB private working set over 45 seconds, above the 75 MiB design goal.
 * The app shows HWiNFO's own CPU value, so this checks the display, not the sensor itself. Load, sleep/resume and long runs remain untested. The build is unsigned.
 
+## v0.1.7-dev Optimize page - 2026-12-31
+
+* Added a report-only Optimize page at the user's request: memory by app, startup entries and optional Windows apps. It has no action that changes Windows.
+* Tests: the full Refresh harness passed on the physical PC with 56 checks, 12 of them new. The page also opened, refreshed, changed theme and closed in Windows Sandbox, before the final advice and column changes.
+* Physical PC, with Smart App Control turned off by the user: startup counts (11 on, 25 off) and optional apps (13) matched separate PowerShell checks. No App Control block was logged.
+* Own use over 15 seconds on the page, with the tests running during part of it: 0.23% CPU, 173 MiB working set and 121 MiB private memory. One short observation.
+* Not tested: load, sleep/resume, long runs, screen readers and other PCs. No independent review yet. The build is unsigned.
