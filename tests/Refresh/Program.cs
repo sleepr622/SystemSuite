@@ -87,8 +87,8 @@ namespace PerformanceStudio
         static void CheckOptimize()
         {
             var groups=OptimizeLogic.Group([("a",5,1),("B",90,2),("A",20,3),("bad",-1,9),("",9,9),("c",1,1)],2);
-            Check(groups.Length==2 && groups[0]==new AppMemory("a",2,25,4) && groups[1]==new AppMemory("B",1,90,2),"apps are ordered by RAM in use, not reserved memory");
-            Check(OptimizeLogic.Group([("a",5,1),("a",5,null),("b",1,0)],9) is [{Name:"b",Ram:0},{Name:"a",Ram:null,Reserved:10}],"unknown RAM is not shown as a partial figure");
+            Check(groups.Length==2 && groups[0]==new AppMemory("a",2,25,4) && groups[1]==new AppMemory("B",1,90,2),"apps are ordered by RAM in use, not committed memory");
+            Check(OptimizeLogic.Group([("a",5,1),("a",5,null),("b",1,0)],9) is [{Name:"b",Ram:0},{Name:"a",Ram:null,Committed:10}],"unknown RAM is not shown as a partial figure");
             byte[] Flag(byte first)=>[first,0,0,0,0,0,0,0,0,0,0,0];
             Check(OptimizeLogic.Approved(null)==StartupState.On && OptimizeLogic.Approved(Flag(2))==StartupState.On && OptimizeLogic.Approved(Flag(6))==StartupState.On,"startup entry on");
             Check(OptimizeLogic.Approved(Flag(3))==StartupState.Off && OptimizeLogic.Approved(Flag(7))==StartupState.Off,"startup entry off");

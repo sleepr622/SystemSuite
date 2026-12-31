@@ -123,3 +123,12 @@ The mapped copies matched by hash (xamlfix 401 files; Refresh harness 192). In S
 * The full Refresh harness passed on the physical PC with 112 checks, including simulated sleep, half-finished sensor updates and 20,000 damaged headers.
 * Physical PC: RAM figures matched the Windows counters, dashboard CPU was 0.14% over 20 seconds, private memory was 120 MiB, and startup settings were unchanged.
 * Not tested: a real sleep and wake, and the new temperature read against a running HWiNFO. The GPU and own-usage resets have no test of their own. The build is unsigned.
+
+## v0.1.12-dev one-step startup change - 2026-12-31
+
+* Second review of 0.1.11: closed the gap between the last check and the registry write by using a registry transaction. Corrected the "reserved" label to "committed". Unsettled interrupted changes are now shown, and no longer fill up the log.
+* The full Refresh harness passed on the physical PC with 116 checks. Windows Sandbox passed 30 live checks and the click-through.
+* Contention test in the Sandbox: another writer fought over the same entry for 8 seconds. 507 writes went through, 512 were refused and no outside change was lost.
+* GPU load on the physical PC (RX 6700 XT, about 20 seconds): the app read 99 to 100% and Windows 98.5 to 100.2%. GPU temperature rose from 44 to 48 °C. App CPU was 0.25%.
+* Private memory was 105 MiB after 20 seconds, above the 75 MB goal. Turning off concurrent GC and PGO and conserving memory gave 101 MiB, so those settings were not adopted.
+* Not tested: a real sleep and wake, a running HWiNFO, and pressing the buttons on a real app. A one-hour run was started and is not yet recorded. The build is unsigned.

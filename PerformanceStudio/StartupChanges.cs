@@ -2,6 +2,7 @@ using System.IO;
 using System.Security.Principal;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
 
 namespace PerformanceStudio;
 
@@ -62,21 +63,37 @@ internal sealed class StartupChanges(IStartupStore store, ChangeLog log)
     public bool StillOff(ChangeRecord record) => record.Status == ChangeStatus.Applied
         && store.Exists(record.Place, record.Name) && Same(store.Read(record.Place, record.Name), record.After);
 
+    // Interrupted changes that something else touched, newest per entry, for a week. This app can't tell what they should be.
+    public static ChangeRecord[] Unsettled(IEnumerable<ChangeRecord> records, DateTime nowUtc) => records
+        .GroupBy(r => (r.Place, r.Name.ToUpperInvariant())).Select(g => g.Last())
+        .Where(r => r.Status == ChangeStatus.Conflict && nowUtc - r.TimeUtc < TimeSpan.FromDays(7)).ToArray();
+
     private ChangeResult Finish(List<ChangeRecord> records, ChangeRecord record, byte[]? value, ChangeStatus done, string message)
     {
+        bool SameApp() => store.Exists(record.Place, record.Name) && store.Target(record.Place, record.Name) == record.Target;
+        bool undo = record.Status == ChangeStatus.UndoPending;
+        var expected = undo ? record.After : record.Before;
         string? error = null;
-        var previous = store.Read(record.Place, record.Name);
-        try { store.Write(record.Place, record.Name, value); }
+        try
+        {
+            if (!store.Write(record.Place, record.Name, expected, value, SameApp))
+            {
+                record = Replace(records, record with { Status = undo ? ChangeStatus.Applied : ChangeStatus.NotApplied });
+                log.Save(records);
+                return new(false, "Something else changed this entry at the same moment, so nothing was changed here. Refresh and try again.", record);
+            }
+        }
         catch (Exception e) { error = e.GetType().Name; }
-        // Windows can't check and write in one step. If the entry was swapped in between, put its setting back.
-        bool swapped = !store.Exists(record.Place, record.Name) || store.Target(record.Place, record.Name) != record.Target;
+        // The setting can't be overwritten by mistake, but the app behind it can still be swapped just after the check. If so, put the setting back.
+        bool swapped = !SameApp();
         if (swapped && Same(store.Read(record.Place, record.Name), value))
-            try { store.Write(record.Place, record.Name, previous); }
+            try { store.Write(record.Place, record.Name, value, expected, () => true); }
             catch (Exception e) { error = e.GetType().Name; }
         // Trust what Windows now holds, not whether the write returned.
         record = Replace(records, Settle(record));
         log.Save(records);
         if (swapped) return new(false, record.Status == done ? "This entry was swapped during the change and couldn't be put back. Check it in Task Manager, Startup apps." : "This entry was swapped during the change, so its setting was put back.", record);
+        if (record.Status == ChangeStatus.Conflict) return new(false, "Something else changed this entry right after. Check it in Task Manager, Startup apps.", record);
         return record.Status == done ? new(true, message, record) : new(false, $"The change didn't take effect{(error == null ? "" : $" ({error})")}.", record);
     }
 
@@ -174,12 +191,41 @@ internal sealed class RegistryStartupStore : IStartupStore
         return value as byte[] ?? throw new ChangeRefusedException($"Windows stores {name} in a form this app doesn't recognize.");
     }
 
-    public void Write(StartupPlace place, string name, byte[]? value)
+    // Writing inside a transaction first and checking second is what makes this one step:
+    // from our write until the commit, any outside change to this key makes Windows cancel ours and keep theirs.
+    public bool Write(StartupPlace place, string name, byte[]? expected, byte[]? value, Func<bool> confirm)
     {
-        using var key = Registry.CurrentUser.CreateSubKey(KeyPath(place), true);
-        if (value == null) key.DeleteValue(name, false);
-        else key.SetValue(name, value, RegistryValueKind.Binary);
+        using var transaction = CreateTransaction(0, 0, 0, 0, 0, 0, null);
+        if (transaction.IsInvalid) throw new IOException("Windows couldn't start a safe change.", Marshal.GetHRForLastWin32Error());
+        int result = RegCreateKeyTransacted(unchecked((nint)(int)0x80000001), KeyPath(place), 0, null, 0, 0x2001F, 0, out var handle, 0, transaction, 0);
+        using (handle)
+        {
+            if (result != 0) throw new IOException("Windows couldn't open the setting for a safe change.", result);
+            using var key = RegistryKey.FromHandle(handle);
+            try
+            {
+                if (value == null) key.DeleteValue(name, false);
+                else key.SetValue(name, value, RegistryValueKind.Binary);
+            }
+            catch (IOException) { return false; }
+            // Read outside the transaction, so this is what everyone else sees. Leaving without a commit writes nothing.
+            var current = Read(place, name);
+            if (current is null != expected is null || !current.AsSpan().SequenceEqual(expected) || !confirm()) return false;
+            if (CommitTransaction(transaction)) return true;
+            int error = Marshal.GetLastWin32Error();
+            return error == TransactionNotActive ? false : throw new IOException("Windows couldn't finish the change.", error);
+        }
     }
+
+    private const int TransactionNotActive = 6704;
+
+    [DllImport("ktmw32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern SafeFileHandle CreateTransaction(nint security, nint unit, uint options, uint isolation, uint flags, uint timeout, string? description);
+    [DllImport("ktmw32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CommitTransaction(SafeFileHandle transaction);
+    [DllImport("advapi32.dll", EntryPoint = "RegCreateKeyTransactedW", CharSet = CharSet.Unicode)]
+    private static extern int RegCreateKeyTransacted(nint root, string path, uint reserved, string? type, uint options, uint access, nint security, out SafeRegistryHandle key, nint disposition, SafeFileHandle transaction, nint extended);
 
     private static string KeyPath(StartupPlace place) => Approved + (place == StartupPlace.UserRun ? "Run" : "StartupFolder");
 }

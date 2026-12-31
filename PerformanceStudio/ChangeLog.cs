@@ -17,7 +17,8 @@ internal interface IStartupStore
     bool Exists(StartupPlace place, string name);
     StartupTarget Target(StartupPlace place, string name);
     byte[]? Read(StartupPlace place, string name);
-    void Write(StartupPlace place, string name, byte[]? value);
+    // Writes only if the setting still equals expected and confirm agrees, as one step. False means nothing was written.
+    bool Write(StartupPlace place, string name, byte[]? expected, byte[]? value, Func<bool> confirm);
 }
 
 // Saved before and after every step, so an interrupted change can be identified later.
@@ -69,7 +70,7 @@ internal sealed class ChangeLog(string path)
     {
         while (records.Count >= MaxRecords)
         {
-            int oldest = records.FindIndex(r => r.Status is ChangeStatus.Undone or ChangeStatus.NotApplied);
+            int oldest = records.FindIndex(r => r.Status is ChangeStatus.Undone or ChangeStatus.NotApplied or ChangeStatus.Conflict);
             if (oldest < 0) throw new ChangeRefusedException("The change log is full. Undo a change first.");
             records.RemoveAt(oldest);
         }

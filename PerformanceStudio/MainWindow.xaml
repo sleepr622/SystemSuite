@@ -150,14 +150,14 @@
      <TextBlock x:Name="MemorySummary" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,4,0,0"/>
      <TextBlock x:Name="MemoryAdviceBox" TextWrapping="Wrap" Margin="0,8,0,6"/>
      <ItemsControl x:Name="MemoryRows" Focusable="False" ItemTemplate="{StaticResource ReportRowTemplate}"/>
-     <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,6,0,0" Text="In RAM is what only that app is using now. Reserved is what Windows has set aside for it, and some of that may be compressed, in the page file or not used yet."/></StackPanel>
+     <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,6,0,0" Text="In RAM is what only that app is using now. Committed is memory Windows has promised it, and some of that may be compressed, in the page file or not used yet."/></StackPanel>
    </Border>
    <Border x:Name="StartupPanel" Style="{StaticResource Panel}">
     <StackPanel><TextBlock Style="{StaticResource Label}" Text="Starts with Windows"/>
      <TextBlock x:Name="StartupSummary" Style="{StaticResource Note}" Margin="0,4,0,6"/>
      <TextBlock x:Name="StartupMessage" Visibility="Collapsed" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,2,0,6" AutomationProperties.LiveSetting="Polite"/>
      <ItemsControl x:Name="StartupRows" Focusable="False" ItemTemplate="{StaticResource StartupRowTemplate}"/>
-     <TextBlock x:Name="UndoLabel" Style="{StaticResource Label}" Text="Turned off here" Visibility="Collapsed" Margin="0,10,0,4"/>
+     <TextBlock x:Name="UndoLabel" Style="{StaticResource Label}" Text="Changes made here" Visibility="Collapsed" Margin="0,10,0,4"/>
      <ItemsControl x:Name="UndoRows" Focusable="False" ItemTemplate="{StaticResource StartupRowTemplate}"/>
      <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Only apps this version can verify can be turned off here, currently Gemini and Ollama. Use Task Manager, Startup apps, for the rest. Services and scheduled tasks aren't included."/></StackPanel>
    </Border>

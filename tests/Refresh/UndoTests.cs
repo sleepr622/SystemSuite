@@ -16,14 +16,19 @@ static class UndoTests
         public bool Exists(StartupPlace place, string name) => Entries.ContainsKey(name);
         public byte[]? Read(StartupPlace place, string name) => Entries.GetValueOrDefault(name);
         public StartupTarget Target(StartupPlace place, string name) => Targets.GetValueOrDefault(name) ?? Safe(name);
-        public void Write(StartupPlace place, string name, byte[]? value)
+        public Action? Race;
+        public bool Write(StartupPlace place, string name, byte[]? expected, byte[]? value, Func<bool> confirm)
         {
+            Race?.Invoke(); Race = null;
+            var now = Entries.GetValueOrDefault(name);
+            if (now is null != expected is null || !now.AsSpan().SequenceEqual(expected) || !confirm()) return false;
             Writes++;
             if (Mode == "fail") throw new UnauthorizedAccessException();
-            if (Mode == "ignore") return;
+            if (Mode == "ignore") return true;
             Entries[name] = value;
             if (SwapOnWrite is { } swap) { Targets[name] = swap; SwapOnWrite = null; if (Mode == "stuck") Mode = "fail"; }
             if (Mode == "late") throw new IOException();
+            return true;
         }
     }
     sealed class Dying(IStartupStore inner, bool before) : IStartupStore
@@ -31,11 +36,12 @@ static class UndoTests
         public bool Exists(StartupPlace place, string name) => inner.Exists(place, name);
         public byte[]? Read(StartupPlace place, string name) => inner.Read(place, name);
         public StartupTarget Target(StartupPlace place, string name) => inner.Target(place, name);
-        public void Write(StartupPlace place, string name, byte[]? value)
+        public bool Write(StartupPlace place, string name, byte[]? expected, byte[]? value, Func<bool> confirm)
         {
-            if (!before) inner.Write(place, name, value);
+            if (!before) inner.Write(place, name, expected, value, confirm);
             Process.GetCurrentProcess().Kill();
             Thread.Sleep(Timeout.Infinite);
+            return false;
         }
     }
     static void Check(bool ok, string name) { if (!ok) throw new Exception(name); Console.WriteLine("PASS " + name); }
@@ -83,6 +89,17 @@ static class UndoTests
             store.Targets.Clear(); store.SwapOnWrite = other1; swapped = changes.Undo(tied.Id);
             Check(!swapped.Ok && store.Entries["Game"]!.SequenceEqual(tied.After) && log.Load().Single(r => r.Id == tied.Id).Status == ChangeStatus.Applied, "a swap during undo is put back");
             store.Targets.Clear(); Check(changes.CanUndo(tied) && changes.Undo(tied.Id).Ok, "undo works once the same app is back");
+
+            byte[] theirs = [2, 0, 0, 0, 9, 9, 9, 9, 9, 9, 9, 9];
+            store.Entries["Game"] = null; preview = changes.Preview(run, "Game"); writes = store.Writes; store.Race = () => store.Entries["Game"] = theirs;
+            var raced = changes.Apply(preview);
+            Check(!raced.Ok && store.Writes == writes && store.Entries["Game"] == theirs && log.Load()[^1].Status == ChangeStatus.NotApplied, "an outside change at the last moment is kept when turning off");
+            store.Entries["Game"] = null; var kept = changes.Apply(changes.Preview(run, "Game")).Record!; writes = store.Writes; store.Race = () => store.Entries["Game"] = theirs;
+            Check(!changes.Undo(kept.Id).Ok && store.Writes == writes && store.Entries["Game"] == theirs && !changes.CanUndo(kept), "an outside change at the last moment is kept when undoing");
+            store.Entries["Game"] = null; preview = changes.Preview(run, "Game"); writes = store.Writes; store.Race = () => store.Targets["Game"] = other1;
+            Check(!changes.Apply(preview).Ok && store.Writes == writes, "an app swapped at the last moment is left alone"); store.Targets.Clear();
+            var lost = tied with { Id = Guid.NewGuid(), Status = ChangeStatus.Conflict, TimeUtc = DateTime.UtcNow };
+            Check(StartupChanges.Unsettled([tied, lost], DateTime.UtcNow).SequenceEqual([lost]) && StartupChanges.Unsettled([lost, tied], DateTime.UtcNow).Length == 0 && StartupChanges.Unsettled([lost], DateTime.UtcNow.AddDays(8)).Length == 0, "an unsettled entry is reported until it changes again or a week passes");
 
             string gemini = @"C:\Apps\GeminiAppLauncher.exe";
             Check(ApprovedApps.Match(gemini, _ => "Google LLC") == "Gemini" && new[] { ApprovedApps.Match(gemini, _ => null), ApprovedApps.Match(gemini, _ => "Ollama Inc."), ApprovedApps.Match(@"C:\Apps\Gemini.exe", _ => "Google LLC"), ApprovedApps.Match(null, _ => "Google LLC") }.All(a => a == null), "approve only the right program from the right publisher");
@@ -151,7 +168,7 @@ static class UndoTests
         string Snapshot() { using var k = Registry.CurrentUser.OpenSubKey(approvedKey); return string.Join("|", (k?.GetValueNames() ?? []).Order().Select(n => n + Convert.ToHexString((byte[])k!.GetValue(n)!))) + run.GetValue("UndoTest"); }
         foreach (byte[]? start in new byte[]?[] { null, [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] })
         {
-            store.Write(StartupPlace.UserRun, "UndoTest", start); string original = Snapshot();
+            Seed("UndoTest", start); string original = Snapshot();
             var done = changes.Apply(changes.Preview(StartupPlace.UserRun, "UndoTest"));
             Check(done.Ok && Shown() == StartupState.Off && run.GetValue("UndoTest") != null, "LIVE turned off, entry kept");
             Check(new StartupChanges(store, new(path)).Undo(done.Record!.Id).Ok && Shown() == StartupState.On && Snapshot() == original, "LIVE undo restores the registry exactly");
@@ -168,7 +185,45 @@ static class UndoTests
         var file = changes.Apply(changes.Preview(StartupPlace.UserFolder, "UndoTest2.lnk"));
         Check(file.Ok && OptimizeReader.Startup().Single(e => e.Name == "UndoTest2").State == StartupState.Off && changes.Undo(file.Record!.Id).Ok && OptimizeReader.Startup().Single(e => e.Name == "UndoTest2").State == StartupState.On && File.Exists(link), "LIVE startup folder item off and restored");
         Check(Refused(() => changes.Preview(StartupPlace.UserFolder, @"..\UndoTest2.lnk")), "LIVE reject path in name");
+        Contest();
         Real();
+    }
+
+    static void Seed(string name, byte[]? value)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", true);
+        if (value == null) key.DeleteValue(name, false); else key.SetValue(name, value, RegistryValueKind.Binary);
+    }
+
+    // Another writer fights over the same entry in the real registry. Our write must never replace a value we didn't expect.
+    static void Contest()
+    {
+        const string name = "Contest"; const StartupPlace run = StartupPlace.UserRun; var store = new RegistryStartupStore();
+        byte[] Value(byte kind, int n) => [kind, 0, 0, 0, .. BitConverter.GetBytes(n), 0, 0, 0, 0];
+        Seed(name, Value(2, 1));
+        Check(!store.Write(run, name, Value(2, 1), Value(3, 1), () => { Seed(name, Value(2, 2)); return true; }) && store.Read(run, name)!.SequenceEqual(Value(2, 2)), "LIVE a change between the check and the commit is kept");
+        Check(!store.Write(run, name, Value(2, 2), Value(3, 2), () => { Seed(name, null); return true; }) && store.Read(run, name) == null, "LIVE a removal between the check and the commit is kept");
+        Check(!store.Write(run, name, Value(2, 2), Value(3, 2), () => true) && store.Read(run, name) == null, "LIVE an unexpected value is left alone");
+        Check(!store.Write(run, name, null, Value(3, 2), () => false) && store.Read(run, name) == null, "LIVE nothing is written when the app check fails");
+        Check(store.Write(run, name, null, Value(3, 2), () => true) && store.Write(run, name, Value(3, 2), null, () => true) && store.Read(run, name) == null, "LIVE an uncontested change goes through");
+        int written = 0, refused = 0, lost = 0, seen = 0; using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(8)); Seed(name, Value(2, 0));
+        var other = new Thread(() =>
+        {
+            for (int n = 1; !stop.IsCancellationRequested; n++)
+            {
+                Seed(name, Value(2, n)); if (n % 3 == 0) Thread.Sleep(1);
+                var now = store.Read(run, name)!; if (now[0] == 3) { seen++; if (BitConverter.ToInt32(now, 4) != n) lost++; }
+            }
+        });
+        other.Start();
+        while (!stop.IsCancellationRequested)
+        {
+            var now = store.Read(run, name)!; if (now[0] == 3) continue;
+            if (store.Write(run, name, now, Value(3, BitConverter.ToInt32(now, 4)), () => true)) written++; else refused++;
+        }
+        other.Join(); Seed(name, null);
+        Console.WriteLine($"contest: {written} written, {refused} refused, {seen} seen by the other writer, {lost} lost");
+        Check(written > 20 && refused > 20 && seen > 20 && lost == 0, "LIVE no outside change was lost under contention");
     }
 
     // Real signed programs, mapped into the Sandbox. Checks the actual signature and shortcut code, with no stand-in.
@@ -210,5 +265,5 @@ sealed class Trusting(IStartupStore inner) : IStartupStore
     public bool Exists(StartupPlace place, string name) => inner.Exists(place, name);
     public StartupTarget Target(StartupPlace place, string name) => inner.Target(place, name) with { App = "Test app", Command = inner.Target(place, name).Command is { Length: > 0 } c ? c : name };
     public byte[]? Read(StartupPlace place, string name) => inner.Read(place, name);
-    public void Write(StartupPlace place, string name, byte[]? value) => inner.Write(place, name, value);
+    public bool Write(StartupPlace place, string name, byte[]? expected, byte[]? value, Func<bool> confirm) => inner.Write(place, name, expected, value, confirm);
 }

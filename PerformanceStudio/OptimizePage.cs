@@ -55,10 +55,10 @@ public partial class MainWindow
         if (_scanAgain) { _scanAgain = false; ScanIfOpen(); }
     }
 
-    private (StartupEntry[] Entries, (ChangeRecord Record, bool CanUndo)[] Off, string? Error) ReadStartup()
+    private (StartupEntry[] Entries, (ChangeRecord Record, bool CanUndo)[] Off, ChangeRecord[] Unsettled, string? Error) ReadStartup()
     {
         var history = _changes.Recover();
-        return (OptimizeReader.Startup(), history.Records.Where(_changes.StillOff).Reverse().Select(r => (r, _changes.CanUndo(r))).ToArray(), history.Error);
+        return (OptimizeReader.Startup(), history.Records.Where(_changes.StillOff).Reverse().Select(r => (r, _changes.CanUndo(r))).ToArray(), StartupChanges.Unsettled(history.Records, DateTime.UtcNow), history.Error);
     }
 
     private async void StartupAction(object sender, RoutedEventArgs e)
@@ -104,20 +104,22 @@ public partial class MainWindow
         var m = value.Totals;
         Put(MemorySummary, error ?? $"{OptimizeLogic.Size(m.Used)} of {OptimizeLogic.Size(m.Total)} RAM in use   ·   {OptimizeLogic.Size(m.Cache)} file cache, mostly reusable   ·   {OptimizeLogic.Size(m.Committed)} of {OptimizeLogic.Size(m.Limit)} committed");
         Put(MemoryAdviceBox, error == null ? OptimizeLogic.MemoryAdvice(m) : "Refresh to try again.");
-        MemoryRows.ItemsSource = error != null ? null : value.Apps.Select(a => new ReportRow(a.Name, a.Count == 1 ? "1 process" : $"{a.Count} processes", (a.Ram is { } ram ? $"{OptimizeLogic.Size(ram)} in RAM" : "RAM unknown") + $"   ·   {OptimizeLogic.Size(a.Reserved)} reserved")).ToArray();
+        MemoryRows.ItemsSource = error != null ? null : value.Apps.Select(a => new ReportRow(a.Name, a.Count == 1 ? "1 process" : $"{a.Count} processes", (a.Ram is { } ram ? $"{OptimizeLogic.Size(ram)} in RAM" : "RAM unknown") + $"   ·   {OptimizeLogic.Size(a.Committed)} committed")).ToArray();
         AutomationProperties.SetName(MemoryPanel, $"Memory by app, {MemorySummary.Text}, {MemoryAdviceBox.Text}");
     }
 
-    private void ShowStartup(((StartupEntry[] Entries, (ChangeRecord Record, bool CanUndo)[] Off, string? Error) Value, string? Error) result)
+    private void ShowStartup(((StartupEntry[] Entries, (ChangeRecord Record, bool CanUndo)[] Off, ChangeRecord[] Unsettled, string? Error) Value, string? Error) result)
     {
         var entries = result.Value.Entries ?? [];
         var turnedOff = result.Value.Off ?? [];
+        var unsettled = result.Value.Unsettled ?? [];
         bool locked = result.Value.Error != null;
         int on = entries.Count(e => e.State == StartupState.On), off = entries.Count(e => e.State == StartupState.Off), unknown = entries.Length - on - off;
         Put(StartupSummary, result.Error ?? $"{on} on   ·   {off} already off" + (unknown > 0 ? $"   ·   {unknown} unknown" : ""));
         StartupRows.ItemsSource = entries.Where(e => e.State != StartupState.Off).Select(e => new StartupRow(e.Name, $"{e.Source}   ·   {(e.State == StartupState.On ? "On" : "Unknown")}", OptimizeLogic.Advice(e), "Turn off", !locked && OptimizeLogic.CanTurnOff(e) ? e : null)).ToArray();
-        UndoRows.ItemsSource = turnedOff.Select(r => new StartupRow(OptimizeLogic.FriendlyName(r.Record.Name), $"Turned off {r.Record.TimeUtc.ToLocalTime():d MMM, HH:mm}", r.CanUndo ? "The app itself is still installed" : "The app has changed. Use Task Manager", "Undo", r.CanUndo ? r.Record : null)).ToArray();
-        UndoLabel.Visibility = turnedOff.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UndoRows.ItemsSource = turnedOff.Select(r => new StartupRow(OptimizeLogic.FriendlyName(r.Record.Name), $"Turned off {r.Record.TimeUtc.ToLocalTime():d MMM, HH:mm}", r.CanUndo ? "The app itself is still installed" : "The app has changed. Use Task Manager", "Undo", r.CanUndo ? r.Record : null))
+            .Concat(unsettled.Select(r => new StartupRow(OptimizeLogic.FriendlyName(r.Name), $"Interrupted {r.TimeUtc.ToLocalTime():d MMM, HH:mm}", "Something else changed it. Check Task Manager", "Undo", null))).ToArray();
+        UndoLabel.Visibility = turnedOff.Length + unsettled.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (result.Value.Error is { } problem) { Put(StartupMessage, problem); StartupMessage.Visibility = Visibility.Visible; }
         AutomationProperties.SetName(StartupPanel, $"Starts with Windows, {StartupSummary.Text}");
     }

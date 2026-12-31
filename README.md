@@ -40,11 +40,19 @@ The highest observed temperature per sensor over the last 60 seconds is held in 
 
 Select Optimize to scan; Refresh scans again. It never scans on a timer or sends results. Since v0.1.9 it can turn off a startup entry; see below.
 
-* Memory by app: grouped by process name and ordered by RAM in use. In RAM is the Process V2 "Working Set - Private" counter. Reserved is PrivateMemorySize64, which can be compressed, in the page file or unused. Totals come from GetPerformanceInfo.
+* Memory by app: grouped by process name and ordered by RAM in use. In RAM is the Process V2 "Working Set - Private" counter. Committed is PrivateMemorySize64, which can be compressed, in the page file or unused. Totals come from GetPerformanceInfo.
 * Starts with Windows: Run keys, Startup folders and Store app startup tasks. On/off comes from the StartupApproved and AppModel registry data, whose format is observed rather than documented; anything unrecognized shows as Unknown. Services and scheduled tasks are not included.
 * Optional Windows apps: a fixed list checked for the current user with GetPackagesByPackageFamily. Reinstall availability is not checked.
 
 Keep advice is based on entry names, so treat it as a hint.
+
+## v0.1.12 check and write as one step
+
+The startup setting is written inside a registry transaction (CreateTransaction, RegCreateKeyTransacted). The app writes first, then checks the value everyone else sees and the app behind the entry, then commits. From its write until the commit, any outside change under the same StartupApproved key makes Windows cancel this app's write and keep the other one. If Windows can't start a transaction, nothing is changed.
+
+The transaction covers the setting, not the startup entry or the program file. If either is swapped just after the check, the check after the write finds it and puts the setting back.
+
+An interrupted change that something else also touched is listed under "Changes made here" for a week, without an Undo button. The log is still not protected against programs running as the same user. Undo limits the effect: it acts only on a verified, approved app whose current setting matches the log.
 
 ## v0.1.10 verified apps only
 
