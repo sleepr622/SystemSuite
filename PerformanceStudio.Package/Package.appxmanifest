@@ -27,7 +27,7 @@
     <DisplayName>Performance Studio</DisplayName>
     <PublisherDisplayName>TODO Replace with Partner Center publisher display name</PublisherDisplayName>
     <Logo>Images\StoreLogo.png</Logo>
-    <Description>Local Windows performance dashboard. Placeholder package for later Microsoft Store submission.</Description>
+    <Description>Local Windows performance dashboard.</Description>
     <!--
       Default MSIX packagedClassicApp behavior copies HKCU writes into a private per-package hive.
       Optimize writes HKCU\...\Explorer\StartupApproved so Windows and Task Manager can see the change.

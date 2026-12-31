@@ -135,3 +135,10 @@ The mapped copies matched by hash (xamlfix 401 files; Refresh harness 192). In S
 * One-hour run on the dashboard, 12:06 to 13:06, 120 samples: private memory rose from 120 to about 126 MiB in the first 20 minutes, then stayed level. Handles and threads were steady, and average CPU was 0.07%.
 * Real sleep and wake with 0.1.12 open: asleep about 32 seconds from 13:58:10 to 13:58:42. When checked two minutes later the app was still running and every reading was live. The user watched the wake and reported no spike.
 * HWiNFO running: CPU (Tctl/Tdie) and die average appeared, at about 51 to 61 °C, and kept updating.
+
+## MSIX package review follow-up (2026-12-31)
+
+* Labels: README and TEST-FIRST.txt now say 0.1.12-dev. SESSION_1_VALIDATION.md stays a v0.1.5 report and is marked as historical. The placeholder wording was removed from the package description.
+* Checked: a separate x64 Release package built with these changes. It has 475 files, includes the .NET runtime and is unsigned. Only the manifest, the block map and the rebuilt app DLL differ from the previous package.
+* Tag mismatch: the public v0.1.5 tag points to 847c343, whose project version is 0.1.12-dev.
+* Not done: installing or running the package; testing Turn off and Undo in it; Store identity; real logos and an exe icon; Store approval of unvirtualizedResources.

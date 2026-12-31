@@ -1,7 +1,7 @@
-Performance Studio 0.1.5 | Windows x64 | Private test build
+Performance Studio 0.1.12-dev | Windows x64 | Private test build
 Close the older build. Keep its folder for rollback. Extract the complete lightweight ZIP into a new folder. Run PerformanceStudio.exe as a normal user on a PC with .NET 10 Desktop Runtime x64. The separately supplied portable EXE bundles the runtime. Both are unsigned.
 
-1. Confirm v0.1.5 in the subtitle. Watch 60 seconds without pressing Refresh. Compare readings with Task Manager. The CPU and memory plots fill from the right and retain 30 visible samples. The drive percentage is USED, while the capacity line shows FREE space.
+1. Confirm v0.1.12-dev in the subtitle. Watch 60 seconds without pressing Refresh. Compare readings with Task Manager. The CPU and memory plots fill from the right and retain 30 visible samples. The drive percentage is USED, while the capacity line shows FREE space.
 2. Select Ethernet in Network. Check traffic during a download. Switch Bytes/s to Mbps. Return to Auto. Try Dark mode and Light mode and keyboard navigation. Adapter choice affects this display only.
 3. Minimize for 20 seconds, restore and check for fresh values. Repeat three times. If testing isolation, see SESSION_1_VALIDATION.md.
 4. Stop downloads. Leave one copy running and run this command from PowerShell in the extracted folder.
@@ -11,7 +11,7 @@ Follow the prompts. Compare visible and minimized readings with the previous bui
 This measures ten minutes per mode plus stabilization. Compare first and last five private samples. Growth alone does not establish a leak. If policy blocks scripts, leave the policy in place.
 6. Close the window and verify exit in Task Manager. Share only sanitized results.
 
-Temperature check (v0.1.5)
+Temperature check
 Keep the window visible for one minute. Look for a new successful time about every two seconds when data is available. A stable temperature can repeat. Compare with the same sensor in your vendor tool, first at idle, then during ordinary video playback. Never compare hot spot to main GPU temperature. Note discrepancies across several samples.
 Windows GPU temperature depends on the graphics driver. CPU and hot spot require a running HWiNFO sensor source with Shared Memory Support enabled and compatible Celsius labels. This is optional. If you already use it, check readings with sharing on and off. Avoid changing security settings. Missing readings should leave other cards live. Windows adapter numbers and HWiNFO groups are independent.
 For overhead comparisons keep the sensor software and workload identical in both runs. Include the cost of any separate sensor app when deciding whether to use it.

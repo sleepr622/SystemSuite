@@ -1,6 +1,6 @@
-# Performance Studio v0.1.5
+# Performance Studio v0.1.12-dev
 
-Local, standard-user WPF monitoring dashboard. No external packages, telemetry, installation service or AI runtime. See TEST-FIRST.txt to run and SESSION_1_VALIDATION.md for checks. Keep earlier builds separate.
+Local, standard-user WPF monitoring dashboard. No external packages, telemetry, installation service or AI runtime. See TEST-FIRST.txt to run. PROGRESS.md has the current test results; SESSION_1_VALIDATION.md is the older v0.1.5 report. Keep earlier builds separate.
 
 ## Reproduce on Windows x64
 
@@ -8,7 +8,7 @@ Use the .NET 10 SDK from the source root. The two publish commands target new ou
 
 ```powershell
 dotnet run --project .\tests\Refresh -c Release
-$dest = Join-Path $env:USERPROFILE ("SystemSuite-builds\0.1.5-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+$dest = Join-Path $env:USERPROFILE ("SystemSuite-builds\0.1.12-dev-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
 if (Test-Path $dest) { throw "Choose a fresh folder" }
 dotnet publish .\PerformanceStudio -c Release -r win-x64 --self-contained false -p:DebugType=None -o "$dest\light"
 dotnet publish .\PerformanceStudio -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=false -p:DebugType=None -o "$dest\portable"
@@ -20,7 +20,7 @@ The portable build extracts native components locally when launched. Rebuild wit
 
 No solution existed in this repository, so `PerformanceStudio.sln` was added. It contains the WPF app, the Refresh tests, and `PerformanceStudio.Package`, a Windows Application Packaging Project. Open the solution in Visual Studio on Windows with the MSIX Packaging Tools, choose the x64 platform, and build or deploy `PerformanceStudio.Package`. That project is listed first so a fresh Visual Studio open uses it as the default startup project. `.sln` files cannot store Set as Startup Project; confirm it in Visual Studio if a `.suo` already exists.
 
-The package is not submitted to the Microsoft Store. `Package.appxmanifest` uses TODO identity placeholders until the Store name is reserved. After reserving the name, copy Package/Identity/Name, Package/Identity/Publisher and Package/Properties/PublisherDisplayName from Partner Center into the manifest. Logo files under `PerformanceStudio.Package\Images` are generated placeholders.
+The package includes the .NET runtime, so users do not install it separately. Builds are unsigned by default, and Windows will not install an unsigned package normally. The package is not submitted to the Microsoft Store. `Package.appxmanifest` uses TODO identity placeholders until the Store name is reserved. After reserving the name, copy Package/Identity/Name, Package/Identity/Publisher and Package/Properties/PublisherDisplayName from Partner Center into the manifest. Logo files under `PerformanceStudio.Package\Images` are generated placeholders.
 
 Packaged desktop apps virtualize HKCU writes by default. The Optimize Turn off / Undo path writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved` inside a registry transaction. The manifest therefore declares `unvirtualizedResources` and excludes those StartupApproved keys from virtualization, with `desktop6:RegistryWriteVirtualization` disabled as the Windows 10 fallback. Both `runFullTrust` and `unvirtualizedResources` are restricted capabilities and need Store approval later. Sideload testing does not need that approval. After a packaged build, confirm with Task Manager or `reg query` from an unpackaged prompt that Turn off and Undo change the real StartupApproved values, not only the package's private view.
 

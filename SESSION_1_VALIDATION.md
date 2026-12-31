@@ -1,5 +1,7 @@
 # v0.1.5 test report
 
+> Historical record for v0.1.5 and early 0.1.6-dev. For current results, see PROGRESS.md.
+
 **Status** — Windows validation pending. Both x64 packages compiled on Linux with the .NET 10.0.405 SDK. The portable bundle was checked for its single-file runtime, managed assemblies, WPF and native rendering components. No signing or installation was performed.
 
 **Headless checks passed** — Automatic and pinned adapter choices, failover, offline state, utilization math, rate units, fixed-size top five versus sorting, scheduler ticks, minimized cadence, restore, failure timestamps, no overlapping RAM read, stale indication with independent CPU updates, recovery and close cancellation. The harness uses substitute controls and providers. Its results do not measure Windows rendering, hardware accuracy, RAM savings or actual UI response time.
