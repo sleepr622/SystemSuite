@@ -16,6 +16,16 @@ dotnet publish .\PerformanceStudio -c Release -r win-x64 --self-contained true -
 
 The portable build extracts native components locally when launched. Rebuild with patched runtime releases to keep that distribution current. The lightweight build uses the installed .NET 10 x64 Desktop Runtime.
 
+## MSIX packaging scaffold
+
+No solution existed in this repository, so `PerformanceStudio.sln` was added. It contains the WPF app, the Refresh tests, and `PerformanceStudio.Package`, a Windows Application Packaging Project. Open the solution in Visual Studio on Windows with the MSIX Packaging Tools, choose the x64 platform, and build or deploy `PerformanceStudio.Package`. That project is listed first so a fresh Visual Studio open uses it as the default startup project. `.sln` files cannot store Set as Startup Project; confirm it in Visual Studio if a `.suo` already exists.
+
+The package is not submitted to the Microsoft Store. `Package.appxmanifest` uses TODO identity placeholders until the Store name is reserved. After reserving the name, copy Package/Identity/Name, Package/Identity/Publisher and Package/Properties/PublisherDisplayName from Partner Center into the manifest. Logo files under `PerformanceStudio.Package\Images` are generated placeholders.
+
+Packaged desktop apps virtualize HKCU writes by default. The Optimize Turn off / Undo path writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved` inside a registry transaction. The manifest therefore declares `unvirtualizedResources` and excludes those StartupApproved keys from virtualization, with `desktop6:RegistryWriteVirtualization` disabled as the Windows 10 fallback. Both `runFullTrust` and `unvirtualizedResources` are restricted capabilities and need Store approval later. Sideload testing does not need that approval. After a packaged build, confirm with Task Manager or `reg query` from an unpackaged prompt that Turn off and Undo change the real StartupApproved values, not only the package's private view.
+
+`.wapproj` builds need Windows and Visual Studio's Desktop Bridge targets. The existing unpackaged `dotnet publish` commands above are unchanged.
+
 ## Dashboard behavior
 
 CPU uses GetSystemTimes delta (may cover only one processor group on very large systems). Physical RAM uses GlobalMemoryStatusEx. Drive usage comes from GetDiskFreeSpaceEx on the Windows volume. Top processes show total working set, including shared memory. Unreadable or exited tasks can be omitted. The footer uses process CPU time divided by elapsed time and logical processors plus current total working set, sampled around every five seconds. Compare private memory separately using the script.
