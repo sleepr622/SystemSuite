@@ -67,15 +67,26 @@ internal sealed class Temperatures
         return rows;
     }
 
-    // Optional HWiNFO SM2 v1. Use only original labels, never a thermal zone or an inferred CPU value.
-    internal static Sample[] Parse(ReadOnlySpan<byte> b,long now)
+    // Optional HWiNFO SM2 v1 or v2. Version 2 keeps the v1 field offsets and appends to each entry.
+    // Returns the bytes needed to cover every reading, or 0 if the header is unusable.
+    private const int MaxRead=4194304;
+    internal static int Extent(ReadOnlySpan<byte> b,long capacity)
     {
         if (b.Length<44 || BitConverter.ToUInt32(b) is not (0x48576953 or 0x53695748)
-            || BitConverter.ToInt32(b[4..])!=1) return [];
+            || BitConverter.ToInt32(b[4..]) is not (1 or 2)) return 0;
+        int start=BitConverter.ToInt32(b[32..]), size=BitConverter.ToInt32(b[36..]), count=BitConverter.ToInt32(b[40..]);
+        if (start<44 || size<316 || count is <1 or >8192) return 0;
+        long end=start+(long)size*count;
+        return end<=capacity && end<=MaxRead ? (int)end : 0;
+    }
+
+    // Use only original labels, never a thermal zone or an inferred CPU value.
+    internal static Sample[] Parse(ReadOnlySpan<byte> b,long now)
+    {
+        if (Extent(b,b.Length)==0) return [];
         long poll=BitConverter.ToInt64(b[12..]);
         if (poll<now-10 || poll>now+2) return [];
         int start=BitConverter.ToInt32(b[32..]), size=BitConverter.ToInt32(b[36..]), count=BitConverter.ToInt32(b[40..]);
-        if (start<44 || size<316 || count is <1 or >8192 || start+(long)size*count>b.Length) return [];
         var rows=new List<Sample>();
         for(int i=0;i<count && rows.Count<12;i++)
         {
@@ -103,11 +114,16 @@ internal sealed class Temperatures
     {
         using var file=MemoryMappedFile.OpenExisting(@"Global\HWiNFO_SENS_SM2",MemoryMappedFileRights.Read);
         using var view=file.CreateViewAccessor(0,0,MemoryMappedFileAccess.Read);
-        if(view.Capacity is <44 or >4194304) return [];
-        var buffer=System.Buffers.ArrayPool<byte>.Shared.Rent((int)view.Capacity);
+        if(view.Capacity<44) return [];
+        // HWiNFO 8.60 maps about 15.5 MiB. Copy only the part that holds readings.
+        var header=new byte[44];
+        view.ReadArray(0,header,0,header.Length);
+        int need=Extent(header,view.Capacity);
+        if(need==0) return [];
+        var buffer=System.Buffers.ArrayPool<byte>.Shared.Rent(need);
         try
         {
-            int len=view.ReadArray(0,buffer,0,(int)view.Capacity);
+            int len=view.ReadArray(0,buffer,0,need);
             var result=Parse(buffer.AsSpan(0,len),DateTimeOffset.UtcNow.ToUnixTimeSeconds());
             return view.ReadInt64(12)==BitConverter.ToInt64(buffer,12) && view.ReadInt32(0)==BitConverter.ToInt32(buffer,0) ? result : [];
         }

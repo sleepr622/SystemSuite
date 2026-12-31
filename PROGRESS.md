@@ -72,3 +72,11 @@ Sandbox follow-up (2026-12-28): The xamlfix WIP opened in Sandbox and refreshed 
 
 The mapped copies matched by hash (xamlfix 401 files; Refresh harness 192). In Sandbox, earlier synthetic checks passed, but the harness stopped at "60 visible ticks + initial load" (Program.cs:161); later checks did not run. Guest smoke is not physical-hardware or release validation.
 
+## HWiNFO version 2 fix - 2026-12-31
+
+* Problem: with HWiNFO 8.60 sharing on, the CPU temperature stayed unavailable. The reader accepted only format version 1 and rejected mappings over 4 MiB; HWiNFO now uses version 2 and maps about 15.5 MiB.
+* Fix: accept versions 1 and 2, and copy only the bytes that hold readings. The 4 MiB limit now applies to that copy. Unknown versions are still rejected.
+* Tests: the version 2 test failed before the fix. The full Refresh harness then passed, with five new checks.
+* Physical PC, near idle: CPU (Tctl/Tdie) and CPU Die (average) followed HWiNFO across 11 paired samples. Mismatches occurred when a sample fell between updates. Own use was 0.22% CPU and 89 MiB private working set over 45 seconds, above the 75 MiB design goal.
+* The app shows HWiNFO's own CPU value, so this checks the display, not the sensor itself. Load, sleep/resume and long runs remain untested. The build is unsigned.
+

@@ -131,6 +131,26 @@ namespace PerformanceStudio
             data[313]=67;
             Int(40,int.MaxValue);
             Check(Temperatures.Parse(data,1001).Length==0,"corrupt count");
+            // HWiNFO 8.60 layout: version 2, 48-byte header and 460-byte readings. Field offsets match version 1.
+            var v2=new byte[48+460*2];
+            void Int2(int pos,int value)=>BitConverter.GetBytes(value).CopyTo(v2,pos);
+            Int2(0,0x53695748); Int2(4,2); Int2(8,1); Int2(12,1000); Int2(32,48); Int2(36,460); Int2(40,2);
+            foreach(var (at,label,value) in new[]{(48,"CPU (Tctl/Tdie)",49.6),(508,"GPU Temperature",44.0)})
+            {
+                Int2(at,1); Int2(at+4,4);
+                System.Text.Encoding.ASCII.GetBytes(label).CopyTo(v2,at+12);
+                v2[at+268]=176; v2[at+269]=67;
+                BitConverter.GetBytes(value).CopyTo(v2,at+284);
+            }
+            var current=Temperatures.Parse(v2,1001);
+            Check(current.Length==2 && current[0].Cpu && current[0].Value==49.6 && !current[1].Cpu && current[1].Value==44,"version 2 sensors");
+            Int2(4,3);
+            Check(Temperatures.Parse(v2,1001).Length==0,"reject unknown version");
+            Int2(4,2);
+            Check(Temperatures.Extent(v2,16273408)==v2.Length,"large mapping reads only sensor data");
+            Check(Temperatures.Extent(v2,v2.Length-1)==0,"reject readings past mapping");
+            Int2(36,460000); Int2(40,8192);
+            Check(Temperatures.Extent(v2,long.MaxValue)==0,"reject oversized read");
             Check(Temperatures.Celsius(double.NaN)==null && Temperatures.Celsius(0)==null && Temperatures.Celsius(255)==null,"sensor sentinels");
             Environment.SetEnvironmentVariable("PERFORMANCE_STUDIO_TEST_DELAY_RAM",null);
             var direct = new AdapterChoice("1", "Local Area Connection* 7", "Wi-Fi Direct Virtual Adapter", false);
