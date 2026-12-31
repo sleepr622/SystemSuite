@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Condition="'$(VisualStudioVersion)' == '' or '$(VisualStudioVersion)' &lt; '15.0'">
+    <VisualStudioVersion>15.0</VisualStudioVersion>
+  </PropertyGroup>
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|AnyCPU">
+      <Configuration>Debug</Configuration>
+      <Platform>AnyCPU</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|AnyCPU">
+      <Configuration>Release</Configuration>
+      <Platform>AnyCPU</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup>
+    <WapProjPath Condition="'$(WapProjPath)'==''">$(MSBuildExtensionsPath)\Microsoft\DesktopBridge\</WapProjPath>
+  </PropertyGroup>
+  <Import Project="$(WapProjPath)\Microsoft.DesktopBridge.props" />
+  <PropertyGroup>
+    <ProjectGuid>a7c3e1b4-6d2f-4a91-9e58-1c0b7f4d2a63</ProjectGuid>
+    <TargetPlatformVersion>10.0.26100.0</TargetPlatformVersion>
+    <TargetPlatformMinVersion>10.0.18362.0</TargetPlatformMinVersion>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <GenerateTemporaryStoreCertificate>True</GenerateTemporaryStoreCertificate>
+    <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
+    <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
+    <GenerateTestArtifacts>True</GenerateTestArtifacts>
+    <AppxBundle>Never</AppxBundle>
+    <AppxBundlePlatforms>x64</AppxBundlePlatforms>
+    <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
+    <EntryPointProjectUniqueName>..\PerformanceStudio\PerformanceStudio.csproj</EntryPointProjectUniqueName>
+    <AppxPackageDir>$(SolutionDir)AppPackages\</AppxPackageDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <ItemGroup>
+    <AppxManifest Include="Package.appxmanifest">
+      <SubType>Designer</SubType>
+    </AppxManifest>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Images\StoreLogo.png" />
+    <Content Include="Images\Square44x44Logo.png" />
+    <Content Include="Images\Square150x150Logo.png" />
+    <Content Include="Images\Wide310x150Logo.png" />
+    <Content Include="Images\Square71x71Logo.png" />
+    <Content Include="Images\Square310x310Logo.png" />
+    <Content Include="Images\StoreLogo.scale-125.png" />
+    <Content Include="Images\StoreLogo.scale-150.png" />
+    <Content Include="Images\StoreLogo.scale-200.png" />
+    <Content Include="Images\StoreLogo.scale-400.png" />
+    <Content Include="Images\Square44x44Logo.scale-125.png" />
+    <Content Include="Images\Square44x44Logo.scale-150.png" />
+    <Content Include="Images\Square44x44Logo.scale-200.png" />
+    <Content Include="Images\Square44x44Logo.scale-400.png" />
+    <Content Include="Images\Square150x150Logo.scale-125.png" />
+    <Content Include="Images\Square150x150Logo.scale-150.png" />
+    <Content Include="Images\Square150x150Logo.scale-200.png" />
+    <Content Include="Images\Square150x150Logo.scale-400.png" />
+    <Content Include="Images\Wide310x150Logo.scale-125.png" />
+    <Content Include="Images\Wide310x150Logo.scale-150.png" />
+    <Content Include="Images\Wide310x150Logo.scale-200.png" />
+    <Content Include="Images\Wide310x150Logo.scale-400.png" />
+    <Content Include="Images\Square71x71Logo.scale-125.png" />
+    <Content Include="Images\Square71x71Logo.scale-150.png" />
+    <Content Include="Images\Square71x71Logo.scale-200.png" />
+    <Content Include="Images\Square71x71Logo.scale-400.png" />
+    <Content Include="Images\Square310x310Logo.scale-125.png" />
+    <Content Include="Images\Square310x310Logo.scale-150.png" />
+    <Content Include="Images\Square310x310Logo.scale-200.png" />
+    <Content Include="Images\Square310x310Logo.scale-400.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-16.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-20.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-24.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-30.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-32.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-36.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-40.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-48.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-60.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-64.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-72.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-80.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-96.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-256.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-16_altform-unplated.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-20_altform-unplated.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-24_altform-unplated.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-30_altform-unplated.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-32_altform-unplated.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-36_altform-unplated.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-40_altform-unplated.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-48_altform-unplated.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-60_altform-unplated.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-64_altform-unplated.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-72_altform-unplated.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-80_altform-unplated.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-96_altform-unplated.png" />
+    <Content Include="Images\Square44x44Logo.targetsize-256_altform-unplated.png" />
+    <Content Include="Images\Square44x44Logo.altform-lightunplated_targetsize-16.png" />
+    <Content Include="Images\Square44x44Logo.altform-lightunplated_targetsize-20.png" />
+    <Content Include="Images\Square44x44Logo.altform-lightunplated_targetsize-24.png" />
+    <Content Include="Images\Square44x44Logo.altform-lightunplated_targetsize-30.png" />
+    <Content Include="Images\Square44x44Logo.altform-lightunplated_targetsize-32.png" />
+    <Content Include="Images\Square44x44Logo.altform-lightunplated_targetsize-36.png" />
+    <Content Include="Images\Square44x44Logo.altform-lightunplated_targetsize-40.png" />
+    <Content Include="Images\Square44x44Logo.altform-lightunplated_targetsize-48.png" />
+    <Content Include="Images\Square44x44Logo.altform-lightunplated_targetsize-60.png" />
+    <Content Include="Images\Square44x44Logo.altform-lightunplated_targetsize-64.png" />
+    <Content Include="Images\Square44x44Logo.altform-lightunplated_targetsize-72.png" />
+    <Content Include="Images\Square44x44Logo.altform-lightunplated_targetsize-80.png" />
+    <Content Include="Images\Square44x44Logo.altform-lightunplated_targetsize-96.png" />
+    <Content Include="Images\Square44x44Logo.altform-lightunplated_targetsize-256.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PerformanceStudio\PerformanceStudio.csproj" />
+  </ItemGroup>
+  <Import Project="$(WapProjPath)\Microsoft.DesktopBridge.targets" />
+</Project>

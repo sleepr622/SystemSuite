@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  TODO: Partner Center name is not reserved yet.
+  After reserving "Performance Studio" (or the final Store title), replace:
+    Identity Name                 -> Package/Identity/Name
+    Identity Publisher            -> Package/Identity/Publisher
+    Properties PublisherDisplayName -> Package/Properties/PublisherDisplayName
+  Copy those three values exactly from Partner Center > Product management > Product identity.
+  Do not submit a package that still contains the TODO placeholders.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+  xmlns:virtualization="http://schemas.microsoft.com/appx/manifest/virtualization/windows10"
+  IgnorableNamespaces="uap uap10 rescap desktop6 virtualization">
+
+  <Identity
+    Name="TODO.ReplaceWithPartnerCenter.PackageIdentityName"
+    Publisher="CN=TODO-Replace-With-Partner-Center-Publisher-ID"
+    Version="0.1.12.0"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Performance Studio</DisplayName>
+    <PublisherDisplayName>TODO Replace with Partner Center publisher display name</PublisherDisplayName>
+    <Logo>Images\StoreLogo.png</Logo>
+    <Description>Local Windows performance dashboard.</Description>
+    <!--
+      Default MSIX packagedClassicApp behavior copies HKCU writes into a private per-package hive.
+      Optimize writes HKCU\...\Explorer\StartupApproved so Windows and Task Manager can see the change.
+      Without the declarations below, Turn off / Undo can appear to succeed while the real system is unchanged.
+
+      desktop6:RegistryWriteVirtualization=disabled is the Windows 10 1903+ fallback and unvirtualizes all HKCU writes.
+      On Windows 11, virtualization:ExcludedKeys takes precedence and unvirtualizes only StartupApproved.
+      Both require the unvirtualizedResources restricted capability. Store certification must approve that capability.
+      FileSystemWriteVirtualization is left enabled so the change log stays in the package's AppData.
+    -->
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
+    <virtualization:RegistryWriteVirtualization>
+      <virtualization:ExcludedKeys>
+        <virtualization:ExcludedKey>HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved</virtualization:ExcludedKey>
+        <virtualization:ExcludedKey>HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run</virtualization:ExcludedKey>
+        <virtualization:ExcludedKey>HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder</virtualization:ExcludedKey>
+      </virtualization:ExcludedKeys>
+    </virtualization:RegistryWriteVirtualization>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.18362.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-US" />
+  </Resources>
+
+  <Applications>
+    <Application
+      Id="App"
+      Executable="$targetnametoken$.exe"
+      EntryPoint="$targetentrypoint$"
+      uap10:RuntimeBehavior="packagedClassicApp"
+      uap10:TrustLevel="mediumIL">
+      <uap:VisualElements
+        DisplayName="Performance Studio"
+        Description="Local Windows performance dashboard"
+        BackgroundColor="#14243D"
+        Square150x150Logo="Images\Square150x150Logo.png"
+        Square44x44Logo="Images\Square44x44Logo.png">
+        <uap:DefaultTile
+          Wide310x150Logo="Images\Wide310x150Logo.png"
+          Square71x71Logo="Images\Square71x71Logo.png"
+          Square310x310Logo="Images\Square310x310Logo.png" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- Full-trust WPF desktop process. Required for packaged Win32/WPF apps. Restricted; justify at Store submission. -->
+    <rescap:Capability Name="runFullTrust" />
+    <!-- Required for the registry virtualization declarations above. Restricted; Microsoft documents this for limited scenarios. -->
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+</Package>
