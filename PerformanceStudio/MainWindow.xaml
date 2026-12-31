@@ -150,7 +150,7 @@
      <TextBlock x:Name="MemorySummary" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,4,0,0"/>
      <TextBlock x:Name="MemoryAdviceBox" TextWrapping="Wrap" Margin="0,8,0,6"/>
      <ItemsControl x:Name="MemoryRows" Focusable="False" ItemTemplate="{StaticResource ReportRowTemplate}"/>
-     <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Private memory per app. Some of it may be compressed or in the page file."/></StackPanel>
+     <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,6,0,0" Text="In RAM is what only that app is using now. Reserved is what Windows has set aside for it, and some of that may be compressed, in the page file or not used yet."/></StackPanel>
    </Border>
    <Border x:Name="StartupPanel" Style="{StaticResource Panel}">
     <StackPanel><TextBlock Style="{StaticResource Label}" Text="Starts with Windows"/>

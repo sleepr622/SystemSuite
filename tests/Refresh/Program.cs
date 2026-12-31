@@ -86,8 +86,9 @@ namespace PerformanceStudio
         }
         static void CheckOptimize()
         {
-            var groups=OptimizeLogic.Group([("a",5),("B",10),("A",20),("bad",-1),("",9),("c",1)],2);
-            Check(groups.Length==2 && groups[0]==new AppMemory("a",2,25) && groups[1].Name=="B","group memory by app");
+            var groups=OptimizeLogic.Group([("a",5,1),("B",90,2),("A",20,3),("bad",-1,9),("",9,9),("c",1,1)],2);
+            Check(groups.Length==2 && groups[0]==new AppMemory("a",2,25,4) && groups[1]==new AppMemory("B",1,90,2),"apps are ordered by RAM in use, not reserved memory");
+            Check(OptimizeLogic.Group([("a",5,1),("a",5,null),("b",1,0)],9) is [{Name:"b",Ram:0},{Name:"a",Ram:null,Reserved:10}],"unknown RAM is not shown as a partial figure");
             byte[] Flag(byte first)=>[first,0,0,0,0,0,0,0,0,0,0,0];
             Check(OptimizeLogic.Approved(null)==StartupState.On && OptimizeLogic.Approved(Flag(2))==StartupState.On && OptimizeLogic.Approved(Flag(6))==StartupState.On,"startup entry on");
             Check(OptimizeLogic.Approved(Flag(3))==StartupState.Off && OptimizeLogic.Approved(Flag(7))==StartupState.Off,"startup entry off");
@@ -102,8 +103,60 @@ namespace PerformanceStudio
             string[] core=["WindowsStore","SecHealthUI","DesktopAppInstaller","Edge","WebExperience","VCLibs","WindowsTerminal"];
             Check(OptimizeLogic.Candidates.All(a=>!core.Any(a.Family.Contains)) && OptimizeLogic.Candidates.Select(a=>a.Family).Distinct().Count()==OptimizeLogic.Candidates.Length,"no core Windows apps suggested");
             var totals=OptimizeReader.Totals(); var startup=OptimizeReader.Startup();
-            Check(totals.Used>0 && totals.Used<totals.Total && totals.Committed<=totals.Limit && OptimizeReader.Apps(8).Length>0,"live memory report");
+            Check(totals.Used>0 && totals.Used<totals.Total && totals.Committed<=totals.Limit,"live memory totals");
+            var apps=OptimizeReader.Apps(int.MaxValue); long ram=apps.Sum(a=>a.Ram??0);
+            Check(apps.Count(a=>a.Ram==null)<=3 && ram>0 && ram<=totals.Total && apps.Single(a=>a.Name.Equals("explorer",StringComparison.OrdinalIgnoreCase)).Ram>0,"live RAM in use per app");
             Console.WriteLine($"Optimize diagnostic: committed {OptimizeLogic.Size(totals.Committed)} of {OptimizeLogic.Size(totals.Limit)}; startup {startup.Count(e=>e.State==StartupState.On)} on, {startup.Count(e=>e.State==StartupState.Off)} off, {startup.Count(e=>e.State==StartupState.Unknown)} unknown; {OptimizeReader.OptionalApps().Length} optional apps");
+        }
+        // A long gap or time asleep must give a new starting point, never an average across the gap.
+        static void CheckDeltas()
+        {
+            Clock At(long total,long awake)=>new(total,awake);
+            Func<Clock,double?> Cpu(){ var d=new CpuDelta(); ulong n=0; return at=>{ n++; return d.Next(n*50,n*60,n*40,at); }; }
+            var cpu=Cpu();
+            Check(cpu(At(0,0))==null && cpu(At(1000,1000))==50 && cpu(At(16000,16000))==50,"CPU reads normally, including while minimized");
+            Check(cpu(At(46000,17000))==null && cpu(At(47000,18000))==50,"CPU starts again after sleep");
+            Check(cpu(At(50000,18900))==null && cpu(At(51000,19900))==50,"CPU starts again after a short sleep");
+            Check(cpu(At(120000,88900))==null && cpu(At(121000,89900))==50,"CPU starts again after a long gap");
+            var back=new CpuDelta(); back.Next(100,100,100,At(0,0));
+            Check(back.Next(50,50,50,At(1000,1000))==null && back.Next(50,50,50,At(2000,2000))==null && back.Next(100,120,80,At(3000,3000))==50,"CPU recovers from counters that go back or stand still");
+            var net=new TrafficDelta();
+            Check(net.Next("a",0,0,At(0,0))==null && net.Next("a",4000,2000,At(2000,2000))==(2000,1000),"network rate");
+            Check(net.Next("a",900000,900000,At(32000,3000))==null && net.Next("a",902000,901000,At(34000,5000))==(1000,500),"network starts again after sleep");
+            Check(net.Next("b",0,0,At(36000,7000))==null && net.Next("b",10,10,At(36000,7000))==null && net.Next("b",0,0,At(38000,9000))==null,"network starts again for a new adapter, no elapsed time or a counter reset");
+            net.Clear(); Check(net.Next("b",10,10,At(40000,11000))==null,"network starts again after a disconnect");
+            var live=new Continuity(); bool first=live.Broken(Clock.Now()); Thread.Sleep(300);
+            Check(!first && !live.Broken(Clock.Now()),"real clocks agree while awake");
+        }
+        static void CheckStable()
+        {
+            byte[] Block(double value,int poll)
+            {
+                var b=new byte[360];
+                foreach(var (at,n) in new[]{(0,0x48576953),(4,1),(12,poll),(32,44),(36,316),(40,1),(44,1)}) BitConverter.GetBytes(n).CopyTo(b,at);
+                System.Text.Encoding.ASCII.GetBytes("CPU Package").CopyTo(b,56); b[312]=176; b[313]=67; BitConverter.GetBytes(value).CopyTo(b,328);
+                return b;
+            }
+            byte[] old=Block(50,1000), next=Block(60,1002), torn=Block(60,1000);
+            // Each call to the reader sees the next state, and the last state stays.
+            (Temperatures.Sample[] Result,int Calls) Read(params byte[][] states)
+            {
+                int calls=0;
+                var result=Temperatures.Stable((target,count)=>{ var s=states[Math.Min(calls++,states.Length-1)]; int n=Math.Min(count,s.Length); Array.Copy(s,target,n); return n; },360,1002);
+                return (result,calls);
+            }
+            Check(Read(old) is {Calls:3,Result:[{Value:50}]},"steady sensor data is read once");
+            Check(Read(old,old,torn,next) is {Calls:6,Result:[{Value:60}]},"a reading changed midway is retried, even when its header is unchanged");
+            Check(Read(old,next,next,next) is {Calls:6,Result:[{Value:60}]},"a header changed midway is retried");
+            Check(Read(old,old,torn,old,old,torn) is {Calls:6,Result:[]},"data that keeps changing is not used");
+            Check(Read(old,old[..100]).Result.Length==0 && Read(new byte[10]).Result.Length==0 && Read(new byte[360],old).Result.Length==1,"short data is refused and a late header is retried");
+            var random=new Random(1);
+            for(int i=0;i<20000;i++)
+            {
+                var bad=Block(50,1000); for(int k=random.Next(1,5);k>0;k--) bad[random.Next(48)]=(byte)random.Next(256);
+                if(Temperatures.Parse(bad.AsSpan(0,random.Next(361)),1001).Any(s=>s.Value is not (>0 and <255))) throw new Exception("bad sensor value");
+            }
+            Check(true,"20,000 damaged headers handled safely");
         }
         static void Main(string[] args)
         {
@@ -112,6 +165,7 @@ namespace PerformanceStudio
             if (args.Length > 0 && args[0]=="--undo") { UndoTests.Run(); return; }
             UndoTests.Run();
             CheckOptimize();
+            CheckDeltas();
             var gpuInstance = "pid_1_luid_0x1_0x2_phys_0_eng_1_engtype_3D";
             Check(GpuEngineLogic.TryParse(gpuInstance, out var gpuKey) && gpuKey == new GpuEngineKey(new(1, 2), 0, 1), "GPU instance parse");
             Check(!GpuEngineLogic.TryParse("pid_bad_luid_0x1_0x2_phys_0_eng_1_engtype_3D", out _), "reject malformed GPU instance");
@@ -179,6 +233,7 @@ namespace PerformanceStudio
             Int2(36,460000); Int2(40,8192);
             Check(Temperatures.Extent(v2,long.MaxValue)==0,"reject oversized read");
             Check(Temperatures.Celsius(double.NaN)==null && Temperatures.Celsius(0)==null && Temperatures.Celsius(255)==null,"sensor sentinels");
+            CheckStable();
             Environment.SetEnvironmentVariable("PERFORMANCE_STUDIO_TEST_DELAY_RAM",null);
             var direct = new AdapterChoice("1", "Local Area Connection* 7", "Wi-Fi Direct Virtual Adapter", false);
             var lan = new AdapterChoice("2", "Ethernet", "Realtek PCIe GbE Family Controller", true);

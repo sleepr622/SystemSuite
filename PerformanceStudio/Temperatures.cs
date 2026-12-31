@@ -115,19 +115,29 @@ internal sealed class Temperatures
         using var file=MemoryMappedFile.OpenExisting(@"Global\HWiNFO_SENS_SM2",MemoryMappedFileRights.Read);
         using var view=file.CreateViewAccessor(0,0,MemoryMappedFileAccess.Read);
         if(view.Capacity<44) return [];
-        // HWiNFO 8.60 maps about 15.5 MiB. Copy only the part that holds readings.
+        return Stable((target,count)=>view.ReadArray(0,target,0,count),view.Capacity,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+    }
+
+    // HWiNFO can update while we read. Use the data only if two copies in a row are identical, and retry once.
+    // HWiNFO 8.60 maps about 15.5 MiB, so copy only the part that holds readings.
+    internal static Sample[] Stable(Func<byte[],int,int> copy,long capacity,long now)
+    {
+        var pool=System.Buffers.ArrayPool<byte>.Shared;
         var header=new byte[44];
-        view.ReadArray(0,header,0,header.Length);
-        int need=Extent(header,view.Capacity);
-        if(need==0) return [];
-        var buffer=System.Buffers.ArrayPool<byte>.Shared.Rent(need);
-        try
+        for(int attempt=0;attempt<2;attempt++)
         {
-            int len=view.ReadArray(0,buffer,0,need);
-            var result=Parse(buffer.AsSpan(0,len),DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-            return view.ReadInt64(12)==BitConverter.ToInt64(buffer,12) && view.ReadInt32(0)==BitConverter.ToInt32(buffer,0) ? result : [];
+            if(attempt>0) Thread.Sleep(5);
+            int need=copy(header,header.Length)==header.Length ? Extent(header,capacity) : 0;
+            if(need==0) continue;
+            byte[] first=pool.Rent(need), second=pool.Rent(need);
+            try
+            {
+                if(copy(first,need)==need && copy(second,need)==need && first.AsSpan(0,need).SequenceEqual(second.AsSpan(0,need))
+                    && first.AsSpan(0,header.Length).SequenceEqual(header)) return Parse(first.AsSpan(0,need),now);
+            }
+            finally { pool.Return(first,true); pool.Return(second,true); }
         }
-        finally { System.Buffers.ArrayPool<byte>.Shared.Return(buffer,true); }
+        return [];
     }
 
     // One sampler per window. Monotonic time keeps the window independent of clock changes.

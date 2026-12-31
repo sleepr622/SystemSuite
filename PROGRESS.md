@@ -114,3 +114,12 @@ The mapped copies matched by hash (xamlfix 401 files; Refresh harness 192). In S
 * Physical PC: only Gemini and Ollama offer a button. None was pressed, and startup settings were unchanged.
 * Not tested: two Windows sessions at once, a real app update, and pressing the buttons on a real app.
 * Still open from the review: memory labels, temperature snapshot consistency and sleep/resume. The build is unsigned.
+
+## v0.1.11-dev remaining review findings - 2026-12-31
+
+* Memory by app shows RAM in use and reserved memory separately, and orders apps by RAM in use.
+* HWiNFO data is used only if two copies in a row match, with one retry. This also catches readings that change while the header stays the same.
+* CPU, network, GPU and own-usage readings start again after sleep or a gap of more than a minute. The CPU and network calculations moved to Deltas.cs so they can be tested.
+* The full Refresh harness passed on the physical PC with 112 checks, including simulated sleep, half-finished sensor updates and 20,000 damaged headers.
+* Physical PC: RAM figures matched the Windows counters, dashboard CPU was 0.14% over 20 seconds, private memory was 120 MiB, and startup settings were unchanged.
+* Not tested: a real sleep and wake, and the new temperature read against a running HWiNFO. The GPU and own-usage resets have no test of their own. The build is unsigned.

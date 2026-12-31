@@ -23,14 +23,26 @@ internal static class OptimizeReader
 
     public static AppMemory[] Apps(int take)
     {
-        var rows = new List<(string, long)>();
+        var rows = new List<(string, long, long?)>();
+        var ram = Ram();
         foreach (var process in Process.GetProcesses())
             using (process)
             {
-                try { if (process.Id != 0) rows.Add((process.ProcessName, process.PrivateMemorySize64)); }
+                try { if (process.Id != 0) rows.Add((process.ProcessName, process.PrivateMemorySize64, ram.TryGetValue(process.Id, out long now) ? now : null)); }
                 catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }
             }
         return OptimizeLogic.Group(rows, take);
+    }
+
+    // Private working set by process ID. Instances are named "app:1234". Empty if the counter isn't available.
+    private static Dictionary<int, long> Ram()
+    {
+        using var counter = new GpuCounter(@"\Process V2(*)\Working Set - Private");
+        if (!counter.TryRead(out var samples) && counter.IsPriming) counter.TryRead(out samples);
+        var found = new Dictionary<int, long>();
+        foreach (var s in samples)
+            if (int.TryParse(s.Instance.AsSpan(s.Instance.LastIndexOf(':') + 1), out int id) && double.IsFinite(s.Percent) && s.Percent >= 0) found[id] = (long)s.Percent;
+        return found;
     }
 
     public static StartupEntry[] Startup()

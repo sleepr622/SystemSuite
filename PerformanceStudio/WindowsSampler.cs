@@ -11,9 +11,10 @@ namespace PerformanceStudio;
 
 internal sealed class WindowsSampler
 {
-    private ulong? _idle, _kernel, _user;
+    private readonly CpuDelta _cpuUse = new();
+    private readonly TrafficDelta _traffic = new();
+    private readonly Continuity _gpuContinuity = new(), _ownContinuity = new();
     private string? _adapterId;
-    private long _rx, _tx, _adapterAt;
     private readonly string? _simulate = Environment.GetEnvironmentVariable("PERFORMANCE_STUDIO_TEST_FAIL");
 
     private readonly GpuCounter _gpu = new();
@@ -23,6 +24,8 @@ internal sealed class WindowsSampler
     public void CloseGpu() { lock (_gpuGate) { _gpuClosed = true; _gpu.Dispose(); } }
     private Metric ReadGpu()
     {
+        // Closing the query makes the next read start again.
+        if (_gpuContinuity.Broken(Clock.Now())) _gpu.Dispose();
         if (!_gpu.TryRead(out var samples)) return new Metric(_gpu.IsPriming ? "Collecting" : "Unavailable", _gpu.IsPriming ? "GPU counters collecting" : "GPU counters unavailable", DateTime.Now);
         var totals = GpuEngineLogic.Aggregate(samples);
         if (totals.Count == 0) return new Metric("Unavailable", "No valid GPU engine instances", DateTime.Now);
@@ -49,6 +52,7 @@ internal sealed class WindowsSampler
     private long _last;
     public Metric Overhead() => Guard("overhead", () =>
     {
+        if (_ownContinuity.Broken(Clock.Now())) _last = 0;
         using var app = Process.GetCurrentProcess();
         var cpu = app.TotalProcessorTime;
         var now = Stopwatch.GetTimestamp();
@@ -73,20 +77,11 @@ internal sealed class WindowsSampler
 
     private Metric ReadCpu()
     {
+        var now = Clock.Now();
         if (!GetSystemTimes(out FileTime idle, out FileTime kernel, out FileTime user))
             throw new Win32Exception(Marshal.GetLastWin32Error());
-        ulong i = idle.Value, k = kernel.Value, u = user.Value;
-        if (!_idle.HasValue || i < _idle.Value || k < _kernel!.Value || u < _user!.Value)
-        {
-            _idle = i; _kernel = k; _user = u;
-            throw new CollectingException("Waiting for two valid CPU samples.");
-        }
-        ulong di = i - _idle.Value, dk = k - _kernel!.Value, du = u - _user!.Value;
-        _idle = i; _kernel = k; _user = u;
-        ulong total = checked(dk + du);
-        if (total == 0 || di > total)
-            throw new CollectingException("CPU counters have not advanced coherently.");
-        return new Metric("Ready", "Total utilization", DateTime.Now, Readings.Used(di,total));
+        double used = _cpuUse.Next(idle.Value, kernel.Value, user.Value, now) ?? throw new CollectingException("Waiting for two valid CPU samples.");
+        return new Metric("Ready", "Total utilization", DateTime.Now, used);
     }
 
     private Metric ReadMemory()
@@ -151,24 +146,18 @@ internal sealed class WindowsSampler
         var nic = candidates.FirstOrDefault(n => n.Id == selected?.Id);
         if (nic is null)
         {
-            _adapterId = null; _adapterAt = 0;
+            _adapterId = null; _traffic.Clear();
             throw new InvalidOperationException(string.IsNullOrWhiteSpace(_request)
                 ? "No active Ethernet or Wi-Fi interface is available."
                 : "Requested adapter is missing or disconnected. Choose Auto or another active adapter.");
         }
+        var now = Clock.Now();
         IPInterfaceStatistics stats = nic.GetIPStatistics();
-        long rx = stats.BytesReceived, tx = stats.BytesSent, now = Stopwatch.GetTimestamp();
+        long rx = stats.BytesReceived, tx = stats.BytesSent;
         if (rx < 0 || tx < 0) throw new InvalidOperationException("Adapter counters are invalid.");
-        if (_adapterId != nic.Id || _adapterAt == 0 || rx < _rx || tx < _tx)
-        {
-            _adapterId = nic.Id; _rx = rx; _tx = tx; _adapterAt = now;
-            throw new CollectingException($"Waiting for two samples from {nic.Name}.");
-        }
-        double seconds = Stopwatch.GetElapsedTime(_adapterAt, now).TotalSeconds;
-        if (seconds <= 0) throw new CollectingException("Waiting for time to advance.");
-        var traffic = new Traffic(nic.Name, (rx - _rx) / seconds, (tx - _tx) / seconds);
-        _rx = rx; _tx = tx; _adapterAt = now;
-        return new Metric("Ready", nic.Name, DateTime.Now, Network: traffic);
+        _adapterId = nic.Id;
+        var (down, up) = _traffic.Next(nic.Id, rx, tx, now) ?? throw new CollectingException($"Waiting for two samples from {nic.Name}.");
+        return new Metric("Ready", nic.Name, DateTime.Now, Network: new Traffic(nic.Name, down, up));
     }
 
     private static double GiB(ulong bytes) => bytes / (1024.0 * 1024 * 1024);

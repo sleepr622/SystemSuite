@@ -104,7 +104,7 @@ public partial class MainWindow
         var m = value.Totals;
         Put(MemorySummary, error ?? $"{OptimizeLogic.Size(m.Used)} of {OptimizeLogic.Size(m.Total)} RAM in use   ·   {OptimizeLogic.Size(m.Cache)} file cache, mostly reusable   ·   {OptimizeLogic.Size(m.Committed)} of {OptimizeLogic.Size(m.Limit)} committed");
         Put(MemoryAdviceBox, error == null ? OptimizeLogic.MemoryAdvice(m) : "Refresh to try again.");
-        MemoryRows.ItemsSource = error != null ? null : value.Apps.Select(a => new ReportRow(a.Name, a.Count == 1 ? "1 process" : $"{a.Count} processes", OptimizeLogic.Size(a.Bytes))).ToArray();
+        MemoryRows.ItemsSource = error != null ? null : value.Apps.Select(a => new ReportRow(a.Name, a.Count == 1 ? "1 process" : $"{a.Count} processes", (a.Ram is { } ram ? $"{OptimizeLogic.Size(ram)} in RAM" : "RAM unknown") + $"   ·   {OptimizeLogic.Size(a.Reserved)} reserved")).ToArray();
         AutomationProperties.SetName(MemoryPanel, $"Memory by app, {MemorySummary.Text}, {MemoryAdviceBox.Text}");
     }
 

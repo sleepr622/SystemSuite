@@ -4,7 +4,8 @@ using System.Runtime.InteropServices;
 
 namespace PerformanceStudio;
 
-internal sealed class GpuCounter : IDisposable
+// Reads any per-instance Windows counter. The default is GPU engine use.
+internal sealed class GpuCounter(string path = @"\GPU Engine(*)\Utilization Percentage") : IDisposable
 {
     private const uint FormatDouble = 0x200, MoreData = 0x800007D2;
     private IntPtr _query, _counter;
@@ -42,7 +43,7 @@ internal sealed class GpuCounter : IDisposable
     private bool Open()
     {
         if (PdhOpenQuery(null, IntPtr.Zero, out _query) != 0) { _query = IntPtr.Zero; return false; }
-        if (PdhAddEnglishCounter(_query, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out _counter) == 0) return true;
+        if (PdhAddEnglishCounter(_query, path, IntPtr.Zero, out _counter) == 0) return true;
         Dispose();
         return false;
     }

@@ -3,7 +3,8 @@ using System.Text.RegularExpressions;
 namespace PerformanceStudio;
 
 internal enum StartupState { On, Off, Unknown }
-internal sealed record AppMemory(string Name, int Count, long Bytes);
+// Reserved is private memory Windows has set aside. Ram is the part only this app is using in RAM now, or null if unknown.
+internal sealed record AppMemory(string Name, int Count, long Reserved, long? Ram);
 internal sealed record MemoryTotals(long Used, long Total, long Cache, long Committed, long Limit);
 // Place and Key are set only for current-user entries. App is set only for verified, approved apps, the only ones this app can switch.
 internal sealed record StartupEntry(string Name, string Source, StartupState State, StartupPlace? Place = null, string? Key = null, string? App = null);
@@ -32,11 +33,11 @@ internal static class OptimizeLogic
         new("Weather", "Microsoft.BingWeather_8wekyb3d8bbwe", "Weather forecasts")
     ];
 
-    public static AppMemory[] Group(IEnumerable<(string Name, long Bytes)> processes, int take) => processes
-        .Where(p => p.Bytes >= 0 && !string.IsNullOrWhiteSpace(p.Name))
+    public static AppMemory[] Group(IEnumerable<(string Name, long Reserved, long? Ram)> processes, int take) => processes
+        .Where(p => p.Reserved >= 0 && !string.IsNullOrWhiteSpace(p.Name))
         .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
-        .Select(g => new AppMemory(g.First().Name, g.Count(), g.Sum(p => p.Bytes)))
-        .OrderByDescending(a => a.Bytes).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+        .Select(g => new AppMemory(g.First().Name, g.Count(), g.Sum(p => p.Reserved), g.Any(p => p.Ram == null) ? null : g.Sum(p => p.Ram)))
+        .OrderByDescending(a => a.Ram ?? -1).ThenByDescending(a => a.Reserved).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
         .Take(take).ToArray();
 
     // Observed Windows behavior, not a documented format: an even first byte is on, an odd one is off,
