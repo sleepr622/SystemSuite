@@ -87,3 +87,11 @@ The mapped copies matched by hash (xamlfix 401 files; Refresh harness 192). In S
 * Physical PC, with Smart App Control turned off by the user: startup counts (11 on, 25 off) and optional apps (13) matched separate PowerShell checks. No App Control block was logged.
 * Own use over 15 seconds on the page, with the tests running during part of it: 0.23% CPU, 173 MiB working set and 121 MiB private memory. One short observation.
 * Not tested: load, sleep/resume, long runs, screen readers and other PCs. No independent review yet. The build is unsigned.
+
+## v0.1.8-dev change log and undo - 2026-12-31
+
+* Added the change log, preview, undo and interruption recovery for current-user startup entries. No button uses them, so the app remains read-only.
+* The full Refresh harness passed on the physical PC with 82 checks, 26 of them new and in memory. The PC's startup settings were identical before and after.
+* Windows Sandbox, real registry: turning off and undoing restored the exact earlier values. The process was killed before and after the write; both cases were identified afterwards, and the applied change was undone.
+* The 0.1.8-dev build opened and closed normally on the physical PC.
+* Not tested: that Windows skips a turned-off entry at the next sign-in, power loss, all-user entries, Store app startup tasks and app removal. No independent review yet. The build is unsigned.

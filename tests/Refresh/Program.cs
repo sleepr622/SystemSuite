@@ -105,8 +105,11 @@ namespace PerformanceStudio
             Check(totals.Used>0 && totals.Used<totals.Total && totals.Committed<=totals.Limit && OptimizeReader.Apps(8).Length>0,"live memory report");
             Console.WriteLine($"Optimize diagnostic: committed {OptimizeLogic.Size(totals.Committed)} of {OptimizeLogic.Size(totals.Limit)}; startup {startup.Count(e=>e.State==StartupState.On)} on, {startup.Count(e=>e.State==StartupState.Off)} off, {startup.Count(e=>e.State==StartupState.Unknown)} unknown; {OptimizeReader.OptionalApps().Length} optional apps");
         }
-        static void Main()
+        static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0]=="--live") { UndoTests.Live(args); return; }
+            if (args.Length > 0 && args[0]=="--undo") { UndoTests.Run(); return; }
+            UndoTests.Run();
             CheckOptimize();
             var gpuInstance = "pid_1_luid_0x1_0x2_phys_0_eng_1_engtype_3D";
             Check(GpuEngineLogic.TryParse(gpuInstance, out var gpuKey) && gpuKey == new GpuEngineKey(new(1, 2), 0, 1), "GPU instance parse");

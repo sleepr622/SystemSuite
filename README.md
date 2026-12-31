@@ -45,3 +45,15 @@ Select Optimize to scan; Refresh scans again. It never scans on a timer, changes
 * Optional Windows apps: a fixed list checked for the current user with GetPackagesByPackageFamily. Reinstall availability is not checked.
 
 Advice is based on entry names, so treat it as a hint.
+
+## v0.1.8 change log and undo (not connected to any button)
+
+ChangeLog.cs and StartupChanges.cs can turn off one startup entry of the current user and restore it. The dashboard does not call them yet, so the app still changes nothing.
+
+* Order: preview, save the log, write one StartupApproved value, read it back, save the result. The startup entry itself is never edited.
+* Undo restores the exact earlier value, and refuses if something else changed the entry since.
+* After an interruption, Recover compares Windows with the log and settles the status. It never writes to Windows.
+* Protected, unknown and already-off entries are refused. A damaged log blocks changes and is left as it is.
+* The log is plain JSON in the user's local app data. It is not protected against tampering by programs running as the same user.
+
+`dotnet run --project tests/Refresh -c Release -- --undo` runs only the undo checks, in memory. `--live` writes to the registry and refuses to run outside Windows Sandbox.
