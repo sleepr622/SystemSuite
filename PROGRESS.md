@@ -109,7 +109,7 @@ The mapped copies matched by hash (xamlfix 401 files; Refresh harness 192). In S
 
 * Fixes three findings from the review of `456b0ee`: a startup target could change after confirmation, protection relied on a few names, and the change lock covered only one Windows session. Records now also hold the exact target.
 * The full Refresh harness passed on the physical PC with 94 checks.
-* Windows Sandbox: 25 live checks passed using the real signed Gemini and Ollama programs. Unsigned, edited and wrong-publisher copies, added arguments, swapped programs and changed shortcuts were refused.
+* Windows Sandbox: 24 live checks passed using the real signed Gemini and Ollama programs. Unsigned, edited and wrong-publisher copies, added arguments, swapped programs and changed shortcuts were refused.
 * Sandbox click-through: decline, confirm, reopen and undo worked. A swap while the confirmation was open changed nothing, and Undo was withdrawn after a swap.
 * Physical PC: only Gemini and Ollama offer a button. None was pressed, and startup settings were unchanged.
 * Not tested: two Windows sessions at once, a real app update, and pressing the buttons on a real app.
